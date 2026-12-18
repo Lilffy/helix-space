@@ -3917,6 +3917,55 @@ html [data-plug="telepic"] .tp-state { color: #a1a1aa; }
 .hx-eb-btn.src { font-family: ui-monospace, monospace; font-size: 12px; color: var(--w-muted, #64748b); }
 .hx-eb-btn.done { background: var(--hx-blue, #3e7bfa); color: #ffffff; width: 34px; padding: 0; }
 .hx-eb-sep { width: 1px; height: 18px; background: var(--w-line, rgba(15,23,42,.1)); margin: 0 2px; flex: none; }
+/* WPS 式单段选中蓝框 + 轻操作浮条（v1.8.237） */
+.md-blk-sel {
+  border-radius: 10px;
+  background: rgba(62, 123, 250, .06) !important;
+  box-shadow: 0 0 0 1.8px rgba(62, 123, 250, .52), 0 4px 14px rgba(62, 123, 250, .08);
+  transition: box-shadow .14s ease, background .14s ease;
+}
+.md-blk-editing {
+  border-radius: 10px;
+  background: #ffffff !important;
+  box-shadow: 0 0 0 2px var(--hx-blue, #3e7bfa), 0 8px 24px rgba(15, 23, 42, .10);
+  padding: 6px 10px !important;
+  outline: none !important;
+  user-select: text !important; -webkit-user-select: text !important;
+  caret-color: var(--hx-blue, #3e7bfa);
+  pointer-events: auto !important;
+  touch-action: pan-y;
+}
+.md-blk-editing .hx-math-chip {
+  border-radius: 6px; padding: 1px 4px;
+  background: rgba(62, 123, 250, .08);
+  box-shadow: inset 0 0 0 1px rgba(62, 123, 250, .28);
+  cursor: pointer;
+}
+#hx-blk-bar[hidden] { display: none !important; }
+#hx-blk-bar {
+  position: fixed; z-index: 255;
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 4px 6px; border-radius: 999px;
+  background: var(--w-paper, #ffffff);
+  border: 1px solid var(--w-line, rgba(15,23,42,.08));
+  box-shadow: 0 10px 26px rgba(15, 23, 42, .15), 0 2px 6px rgba(15, 23, 42, .06);
+}
+.hx-bb-btn {
+  border: none; border-radius: 999px; height: 30px; padding: 0 11px;
+  background: transparent; color: var(--w-ink, #191919);
+  font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap;
+}
+.hx-bb-btn:active { background: var(--w-track, #f1f3f7); }
+.hx-bb-btn.primary { background: var(--hx-blue, #3e7bfa); color: #ffffff; }
+.hx-bb-btn.danger { color: var(--hx-danger, #ef4444); }
+.tex-ur-btn {
+  width: 30px; height: 30px; border: none; border-radius: 15px; padding: 0;
+  background: var(--w-track, #f1f3f7); color: var(--w-ink, #191919);
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.tex-ur-btn svg { width: 15px; height: 15px; display: block; }
+.tex-ur-btn:disabled { opacity: .35; cursor: default; }
+.tex-ur-btn:not(:disabled):active { background: var(--hx-blue-bg, #edf3ff); color: var(--hx-blue, #3e7bfa); }
 /* 公式编辑器 HyperOS 归一化微调（保留全部原有结构与键盘） */
 .tex-mode {
   border: none !important; background: var(--w-track, #f1f3f7) !important;
