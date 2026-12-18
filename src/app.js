@@ -1,7 +1,7 @@
 'use strict';
 /* UI 装配：文件库 + 文档视图 + 弹窗。引擎在 ink.js，存储在 store.js。 */
 const $ = id => document.getElementById(id);
-const APP_VER = '1.8.239';
+const APP_VER = '1.8.240';
 /* 错误日志：同步错误与未处理 Promise 拒绝都记下来，供诊断弹窗回传（v0.7.2 诊断版） */
 function pushErr(kind, msg, stack) {
   try {
@@ -689,7 +689,7 @@ function sampleGridDiag(grid, key) {
       const ri = cards[i].getBoundingClientRect();
       if (Math.abs(ri.left - r0.left) < 4 && ri.top > r0.top + 4) { second = 'nextRowTop=' + Math.round(ri.top) + ' prevBottom=' + Math.round(r0.bottom); overlap = ri.top < r0.bottom - 4; break; }
     }
-    const data = { homeV: 'v18239-upddiag', t: Date.now(), cols: getComputedStyle(grid).gridTemplateColumns, rows: getComputedStyle(grid).gridAutoRows, card0: Math.round(r0.width) + 'x' + Math.round(r0.height), second, overlap };
+    const data = { homeV: 'v18240-mdfix', t: Date.now(), cols: getComputedStyle(grid).gridTemplateColumns, rows: getComputedStyle(grid).gridAutoRows, card0: Math.round(r0.width) + 'x' + Math.round(r0.height), second, overlap };
     localStorage.setItem(key, JSON.stringify(data));
     if (overlap) pushErr('selfcheck', 'Grid cards overlap (' + key + ')', 'card0=' + data.card0 + ' cols=' + data.cols + ' rows=' + data.rows + ' ' + second);
   } catch (e) {}
@@ -792,7 +792,7 @@ function renderDocs() {
       }
       const sub = sel => { const el = c0.querySelector(sel); if (!el) return '-'; const r = el.getBoundingClientRect(); return Math.round(r.width) + 'x' + Math.round(r.height); };
       const im = c0.querySelector('.dc-preview img');
-      const data = { homeV: 'v18239-upddiag', q: libQ ? 1 : 0, t: Date.now(), cols: getComputedStyle(grid).gridTemplateColumns, rows: getComputedStyle(grid).gridAutoRows, card0: Math.round(r0.width) + 'x' + Math.round(r0.height),
+      const data = { homeV: 'v18240-mdfix', q: libQ ? 1 : 0, t: Date.now(), cols: getComputedStyle(grid).gridTemplateColumns, rows: getComputedStyle(grid).gridAutoRows, card0: Math.round(r0.width) + 'x' + Math.round(r0.height),
         aspect: c0cs.aspectRatio, container: c0cs.containerType, main: sub('.dc-main'), prev: sub('.dc-preview'),
         img: im ? ('nw=' + im.naturalWidth + 'x' + im.naturalHeight) : 'noimg', second, overlap };
       localStorage.setItem('notes.libdiag', JSON.stringify(data));
@@ -6915,6 +6915,31 @@ async function resolveMdImageSrc(rawPath, doc) {
   }
   return '';
 }
+function syncMdPageHeightByEl(container) {
+  const en = state.engine;
+  if (!en || !container) return;
+  const pageEl = container.closest ? container.closest('.page') : null;
+  if (!pageEl) return;
+  const pi = en.pageEls.indexOf(pageEl);
+  if (pi < 0) return;
+  const body = pageEl.querySelector('.md-body');
+  if (!body) return;
+  const h = Math.max(220, body.scrollHeight + 36);
+  const curH = en.pageSizes[pi] ? en.pageSizes[pi].h : 0;
+  if (Math.abs(h - curH) < 6) return;
+  pageEl.style.height = h + 'px';
+  if (en.pageSizes[pi]) en.pageSizes[pi].h = h;
+  const p = state.pages[pi];
+  if (p) {
+    if (p.mdText) p.mdPh = h;
+    else p.mdH = h;
+    Store.putPage(p).catch(() => {});
+  }
+  let acc = 0;
+  en.pageTops = en.pageSizes.map(s => { const t = acc; acc += s.h + 3; return t; });
+  en.contentH = en.pageSizes.length ? en.pageTops[en.pageSizes.length - 1] + en.pageSizes[en.pageSizes.length - 1].h : 0;
+  en.stage.style.height = en.contentH + 'px';
+}
 function resolveMdImages(container, doc) {
   if (!container) return;
   const imgs = container.querySelectorAll('img.md-rel-img[data-md-src]');
@@ -6923,8 +6948,10 @@ function resolveMdImages(container, doc) {
     const src = await resolveMdImageSrc(raw, doc || state.doc);
     if (!img.isConnected) return;
     if (src) {
+      img.onload = () => syncMdPageHeightByEl(img);
       img.src = src;
       img.classList.remove('broken');
+      if (img.complete) syncMdPageHeightByEl(img);
     } else {
       img.classList.add('broken');
     }
@@ -7061,10 +7088,11 @@ function mdReplaceImageSrc(pageSrc, blockIdx, curSrc, replacementLine) {
   const chunks = mdSourceChunks(pageSrc);
   const cm = chunks.map && chunks.map[blockIdx];
   if (cm) {
-    const seg = lines.slice(cm.start, cm.end + 1).join('\n');
+    const cnt = Math.max(1, cm.count || 1);
+    const seg = lines.slice(cm.start, cm.start + cnt).join('\n');
     if (!curSrc || seg.includes(curSrc)) {
       const rep = replacementLine == null ? [] : [replacementLine];
-      lines.splice(cm.start, cm.end - cm.start + 1, ...rep);
+      lines.splice(cm.start, cnt, ...rep);
       return lines.join('\n').replace(/\n{3,}/g, '\n\n').replace(/^\n+|\n+$/g, '');
     }
   }
@@ -7082,9 +7110,10 @@ function mdReplaceChunk(pageSrc, blockIdx, replacementChunk) {
   const chunks = mdSourceChunks(pageSrc);
   const cm = chunks.map && chunks.map[blockIdx];
   if (!cm) return null;
+  const cnt = Math.max(1, cm.count || 1);
   const lines = String(pageSrc || '').replace(/\r\n/g, '\n').split('\n');
   const repLines = replacementChunk == null ? [] : String(replacementChunk).replace(/\r\n/g, '\n').split('\n');
-  lines.splice(cm.start, cm.end - cm.start + 1, ...repLines);
+  lines.splice(cm.start, cnt, ...repLines);
   return lines.join('\n').replace(/\n{3,}/g, '\n\n').replace(/^\n+|\n+$/g, '');
 }
 const MdBlockSel = {
@@ -7127,7 +7156,7 @@ const MdBlockSel = {
         if (!cm) return;
         const lines = prev.replace(/\r\n/g, '\n').split('\n');
         const placeholder = UI_LANG === 'zh' ? '在此输入新段落' : 'New paragraph';
-        lines.splice(cm.end + 1, 0, '', placeholder);
+        lines.splice(cm.start + Math.max(1, cm.count || 1), 0, '', placeholder);
         const next = lines.join('\n').replace(/\n{3,}/g, '\n\n');
         await mdWritePageSource(doc, pi, next, true, prev);
         const body = state.engine && state.engine.pageEls[pi] && state.engine.pageEls[pi].querySelector('.md-body');
@@ -7147,9 +7176,15 @@ const MdBlockSel = {
     blockEl.classList.add('md-blk-sel');
     const bar = $('hx-blk-bar');
     if (bar) {
+      const zh = UI_LANG === 'zh';
+      const setLbl = (k, z, e) => { const b = bar.querySelector('[data-bb="' + k + '"]'); if (b) b.textContent = zh ? z : e; };
+      setLbl('edit', '编辑', 'Edit');
+      setLbl('copy', '复制', 'Copy');
+      setLbl('add', '下方加段', 'Add below');
+      setLbl('del', '删除', 'Delete');
       bar.hidden = false;
       const r = blockEl.getBoundingClientRect();
-      const bw = Math.min(280, window.innerWidth - 20);
+      const bw = Math.min(300, window.innerWidth - 20);
       const left = Math.max(10, Math.min(window.innerWidth - bw - 10, r.left + r.width / 2 - bw / 2));
       const top = r.top > 96 ? (r.top - 44) : Math.min(window.innerHeight - 60, r.bottom + 8);
       bar.style.left = left + 'px';
@@ -7206,6 +7241,9 @@ const MdBlockSel = {
   }
 };
 window.MdBlockSel = MdBlockSel;
+window.__onCanvasTransform = () => {
+  if (MdBlockSel.blockEl) MdBlockSel.clear();
+};
 
 /* ---------------- 统一所见即所得富文本 & 公式编辑系统（v1.8.237：WPS 单块编辑 + 文本框归一化） ---------------- */
 function domToMarkdown(rootEl) {
@@ -8169,8 +8207,10 @@ $('toolbar').querySelectorAll('.tool-btn[data-tool]').forEach(b => {
     }
     closeToolPop();
     closeWheel();
-    if (t === 'text' && state.tool === 'text' && window.MdInlineEdit && MdInlineEdit.active) {
-      MdInlineEdit.exit();
+    if (window.SplitMode && SplitMode.active) SplitMode.exit();
+    if (t === 'text' && state.tool === 'text') {
+      if (window.MdInlineEdit && MdInlineEdit.active) MdInlineEdit.exit();
+      if (window.MdBlockSel) MdBlockSel.clear();
       state.tool = 'hand';
       if (state.engine) state.engine.setTool(engineTool());
       syncToolbar();
@@ -8193,14 +8233,14 @@ $('toolbar').querySelectorAll('.tool-btn[data-tool]').forEach(b => {
   const sw = $('stage-wrap'); if (!sw) return;
   let sx = 0, sy = 0, pid = null;
   sw.addEventListener('pointerdown', e => {
-    if (state.tool !== 'text' || !state.doc) return;
+    if (state.tool !== 'text' || !state.doc || (window.SplitMode && SplitMode.active)) return;
     if (e.target && e.target.closest && e.target.closest('.block, .md-live-ed, .md-blk-editing, #hx-blk-bar, #hx-edit-bar, button, input, textarea')) return;
     pid = e.pointerId; sx = e.clientX; sy = e.clientY;
   }, true);
   sw.addEventListener('pointerup', e => {
     if (pid !== e.pointerId) return;
     pid = null;
-    if (state.tool !== 'text' || !state.doc || !state.engine) return;
+    if (state.tool !== 'text' || !state.doc || !state.engine || (window.SplitMode && SplitMode.active)) return;
     if (Math.hypot(e.clientX - sx, e.clientY - sy) > 10) return;
     if (state.doc.kind === 'md') {
       if (window.MdInlineEdit && MdInlineEdit.active) { MdInlineEdit.exit(); return; }
@@ -12983,6 +13023,12 @@ function setNativeInk(on) {
 })();
 
 const CHANGELOG = [
+  { v: '1.8.240', d: '2026-12-17', t: '修复 MD 块无法删除、分页裁切丢内容、文本与分页模式冲突及浮条残留', items: [
+    '修复 mdReplaceChunk / mdReplaceImageSrc / 下方加段 误读 cm.end 导致删除与替换失效的致命 Bug，同时对齐独立图片行切片，任意块皆可一键精准删除与修改。',
+    '修复 MD 分页后因图片异步加载导致页高偏矮、底部内容被裁切看似丢失的问题：图片加载完自动重测并撑开页高。',
+    '文本模式与分页模式严格互斥：进分页自动退出文本选中与编辑，再点工具栏 T 钮随时退出文本模式。',
+    '画布一旦滑动或缩放，单段蓝框与浮条立刻自动收起；补齐「编辑 / 复制 / 下方加段 / 删除」中英文双语。'
+  ] },
   { v: '1.8.239', d: '2026-12-17', t: '修复更新检查找不到新版本（原生多线路检测 + 零限流 302 兜底 + 诊断全链路记录）', items: [
     '检查更新改为安卓原生多线路检测：依次尝试 GitHub API 直连、国内加速代理（ghfast / gh-proxy）以及零限流的 Releases 网页 302 重定向，彻底解决共享代理 403 限流或直连超时导致找不到新版本。',
     '一键诊断新增 UpdateCheck 段，完整记录每次更新检查的代理状态、各线路 HTTP 状态码、耗时、报错以及最近下载事件，方便快速排查网络问题。'
@@ -19090,6 +19136,7 @@ function mdSourceChunks(src) {
     if (/^>\s?/.test(ln)) { flushAll(); single(ln, i); i++; continue; }
     const ul = ln.match(/^\s*[-*+]\s+/), ol = ln.match(/^\s*\d+[.)]\s+/);
     if (ul || ol) { flushPara(); const kind = ul ? 'ul' : 'ol'; if (listKind !== kind) flushList(); if (!listBuf.length) listStart = i; listKind = kind; listBuf.push(ln); i++; continue; }
+    if (/^!\[[^\]]*\]\([^)\s]+\)$/.test(t) || /^\.[\\/][^\s]+$/.test(t)) { flushAll(); single(ln, i); i++; continue; }
     if (!t) { flushAll(); i++; continue; }
     flushList(); if (!para.length) paraStart = i; para.push(ln); i++;
   }
@@ -19287,6 +19334,13 @@ const SplitMode = {
   enter() {
     if (!state.doc || state.doc.kind !== 'md') return;
     if (window.MdSel) MdSel.exit();
+    if (window.MdInlineEdit && MdInlineEdit.active) MdInlineEdit.exit();
+    if (window.MdBlockSel) MdBlockSel.clear();
+    if (state.tool === 'text') {
+      state.tool = 'hand';
+      if (state.engine) state.engine.setTool(engineTool());
+      syncToolbar();
+    }
     this.active = true; this.body = null; this.blockIdx = -1;
     const _sb = $('btn-split-md'); if (_sb) _sb.classList.add('active');
     mdSelNote('split enter');

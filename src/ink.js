@@ -1017,6 +1017,7 @@ class InkEngine {
     if (best > 0 && distance(best-1) <= distance(best)) best--;
     if (best !== this.curPage) { this.curPage = best; this._emitPage(); }
     if (this._winActive && !this._winRaf) { this._winRaf = requestAnimationFrame(() => { this._winRaf = 0; this._updatePageWindow(); }); }
+    if (window.__onCanvasTransform) window.__onCanvasTransform();
     if (window.__syncNativeInk) window.__syncNativeInk();
   }
   scrollToPage(i) {
