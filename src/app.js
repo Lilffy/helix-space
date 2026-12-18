@@ -1,7 +1,7 @@
 'use strict';
 /* UI 装配：文件库 + 文档视图 + 弹窗。引擎在 ink.js，存储在 store.js。 */
 const $ = id => document.getElementById(id);
-const APP_VER = '1.8.241';
+const APP_VER = '1.8.242';
 /* 错误日志：同步错误与未处理 Promise 拒绝都记下来，供诊断弹窗回传（v0.7.2 诊断版） */
 function pushErr(kind, msg, stack) {
   try {
@@ -689,7 +689,7 @@ function sampleGridDiag(grid, key) {
       const ri = cards[i].getBoundingClientRect();
       if (Math.abs(ri.left - r0.left) < 4 && ri.top > r0.top + 4) { second = 'nextRowTop=' + Math.round(ri.top) + ' prevBottom=' + Math.round(r0.bottom); overlap = ri.top < r0.bottom - 4; break; }
     }
-    const data = { homeV: 'v18241-cardbar', t: Date.now(), cols: getComputedStyle(grid).gridTemplateColumns, rows: getComputedStyle(grid).gridAutoRows, card0: Math.round(r0.width) + 'x' + Math.round(r0.height), second, overlap };
+    const data = { homeV: 'v18242-baffle2', t: Date.now(), cols: getComputedStyle(grid).gridTemplateColumns, rows: getComputedStyle(grid).gridAutoRows, card0: Math.round(r0.width) + 'x' + Math.round(r0.height), second, overlap };
     localStorage.setItem(key, JSON.stringify(data));
     if (overlap) pushErr('selfcheck', 'Grid cards overlap (' + key + ')', 'card0=' + data.card0 + ' cols=' + data.cols + ' rows=' + data.rows + ' ' + second);
   } catch (e) {}
@@ -792,7 +792,7 @@ function renderDocs() {
       }
       const sub = sel => { const el = c0.querySelector(sel); if (!el) return '-'; const r = el.getBoundingClientRect(); return Math.round(r.width) + 'x' + Math.round(r.height); };
       const im = c0.querySelector('.dc-preview img');
-      const data = { homeV: 'v18241-cardbar', q: libQ ? 1 : 0, t: Date.now(), cols: getComputedStyle(grid).gridTemplateColumns, rows: getComputedStyle(grid).gridAutoRows, card0: Math.round(r0.width) + 'x' + Math.round(r0.height),
+      const data = { homeV: 'v18242-baffle2', q: libQ ? 1 : 0, t: Date.now(), cols: getComputedStyle(grid).gridTemplateColumns, rows: getComputedStyle(grid).gridAutoRows, card0: Math.round(r0.width) + 'x' + Math.round(r0.height),
         aspect: c0cs.aspectRatio, container: c0cs.containerType, main: sub('.dc-main'), prev: sub('.dc-preview'),
         img: im ? ('nw=' + im.naturalWidth + 'x' + im.naturalHeight) : 'noimg', second, overlap };
       localStorage.setItem('notes.libdiag', JSON.stringify(data));
@@ -13023,6 +13023,12 @@ function setNativeInk(on) {
 })();
 
 const CHANGELOG = [
+  { v: '1.8.242', d: '2026-12-17', t: '统一文件夹与文件卡片挡板 + 三点原地切换动画 + 挡板行内重命名 + 精修导出图标', items: [
+    '统一文件夹卡与文件卡底部白色挡板的边距、高度、圆角与阴影，左右留白完全对称。',
+    '三点按钮（⋮）展开前后共用同一位置与尺寸零位移，展开时 4 钮从三点方向错落滑出，点三点或挡板外任意处自动收起。',
+    '重命名改为直接在挡板上行内输入（同文件树无黑框胶囊，右端内嵌对号、旁配叉号放弃），不再弹出模态框。',
+    '按原图重绘导出图标（修长向上箭头 + 顶部开口圆角方框），全轨右滑删除终点对齐最右侧三点位置。'
+  ] },
   { v: '1.8.241', d: '2026-12-17', t: '文件卡片底部名带原位操作台 + 全轨右滑删除（取消旧双圈轮盘）', items: [
     '文件卡片右上角三点按钮移入底部白色名带右侧，卡片封面彻底无遮挡。',
     '点击名带三点后，名带原地切换为 5 个横向图标操作台：红垃圾桶（删除）/ 重命名 / 黑灰封面 / 导出 / 取消。',
@@ -19657,11 +19663,20 @@ function buildHomeGrid(fid) {
   const CARD_IC_DEL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 6.8h17"/><path d="M8.5 6.8V5a1.5 1.5 0 0 1 1.5-1.5h4A1.5 1.5 0 0 1 15.5 5v1.8"/><path d="M5.6 6.8l1.1 12.1a2 2 0 0 0 2 1.8h6.6a2 2 0 0 0 2-1.8l1.1-12.1"/><path d="M9.8 11v5.5M14.2 11v5.5"/></svg>';
   const CARD_IC_REN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 5.2H6.8A2.6 2.6 0 0 0 4.2 7.8v9.4a2.6 2.6 0 0 0 2.6 2.6h9.4a2.6 2.6 0 0 0 2.6-2.6v-5.7"/><path d="M18.4 4.2a1.7 1.7 0 0 1 2.4 2.4L12.6 14.8l-3.2.8.8-3.2 8.2-8.2Z"/></svg>';
   const CARD_IC_COV = _hxDocIc('#191919', '#9ca3af', '<rect x="6.6" y="9.8" width="9.2" height="7.6" rx="1.6" stroke="#fff" stroke-width="1.35"/><circle cx="9.3" cy="12.2" r="1.0" fill="#fff"/><path d="M7.4 16.6l1.6-1.9q.45-.45.9 0l.8.8-1.2 1.2H7.4Z" fill="#fff"/><path d="M10.1 16.7l2.5-3.3q.45-.55.9 0l1.5 1.9v1.4h-4.9Z" fill="#fff"/>');
-  const CARD_IC_EXP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14.2V4.5"/><path d="m8.2 8.3 3.8-3.8 3.8 3.8"/><path d="M15.8 9.8h1.4a2.6 2.6 0 0 1 2.6 2.6v4.8a2.6 2.6 0 0 1-2.6 2.6H6.8a2.6 2.6 0 0 1-2.6-2.6v-4.8a2.6 2.6 0 0 1 2.6-2.6h1.4"/></svg>';
+  const CARD_IC_EXP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14.5V4.6"/><path d="m8.2 8.4 3.8-3.8 3.8 3.8"/><path d="M9.0 9.6H7.8A2.8 2.8 0 0 0 5.0 12.4v4.4a2.8 2.8 0 0 0 2.8 2.8h8.4a2.8 2.8 0 0 0 2.8-2.8v-4.4a2.8 2.8 0 0 0-2.8-2.8H15.0"/></svg>';
+  const CARD_IC_OK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 9.8 17.3 19.5 7.2"/></svg>';
   const CARD_IC_X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M6.5 6.5 17.5 17.5M17.5 6.5 6.5 17.5"/></svg>';
   const closeAllCardActs = except => {
-    grid.querySelectorAll('.dc-baffle.acts-on').forEach(bf => { if (bf !== except) bf.classList.remove('acts-on'); });
+    grid.querySelectorAll('.dc-baffle.acts-on, .dc-baffle.ren-on').forEach(bf => { if (bf !== except) bf.classList.remove('acts-on', 'ren-on'); });
   };
+  if (!window.__cardOutsideBound) {
+    window.__cardOutsideBound = true;
+    document.addEventListener('pointerdown', e => {
+      document.querySelectorAll('#home-grid .dc-baffle.acts-on, #home-grid .dc-baffle.ren-on').forEach(bf => {
+        if (!e.target || !bf.contains(e.target)) bf.classList.remove('acts-on', 'ren-on');
+      });
+    }, true);
+  }
   const deleteCardDoc = async doc => {
     state.docs = state.docs.filter(x => x.id !== doc.id);
     state.shots = state.shots.filter(x => x.id !== doc.id);
@@ -19683,32 +19698,58 @@ function buildHomeGrid(fid) {
     card.innerHTML = `<div class="dc-full">${(d.cover || d.thumb) ? `<img src="${d.cover || d.thumb}" loading="lazy" decoding="async" alt="">` : '<span class="cover-empty">Blank</span>'}</div>
       <span class="dc-chk">${CHK_IC}</span>
       <div class="dc-baffle">
-        <div class="dc-normal"><span class="dc-ic">${tabKindIcon(ct)}</span><div class="dc-meta"><span class="dc-name">${escapeHtml(d.title)}</span><span class="dc-pages">${d.pageCount || 1} page</span></div><span class="dc-dots" title="More">${ICON_DOTS}</span></div>
-        <div class="dc-acts">
-          <div class="dc-sd-track"></div>
-          <span class="dc-abtn del" data-ca="del" title="Slide right to delete">${CARD_IC_DEL}</span>
-          <span class="dc-abtn" data-ca="ren" title="Rename">${CARD_IC_REN}</span>
-          <span class="dc-abtn" data-ca="cov" title="Cover">${CARD_IC_COV}</span>
-          <span class="dc-abtn" data-ca="exp" title="Export">${CARD_IC_EXP}</span>
-          <span class="dc-abtn" data-ca="cls" title="Cancel">${CARD_IC_X}</span>
+        <div class="dc-sd-track"></div>
+        <div class="dc-body">
+          <div class="dc-normal"><span class="dc-ic">${tabKindIcon(ct)}</span><div class="dc-meta"><span class="dc-name">${escapeHtml(d.title)}</span><span class="dc-pages">${d.pageCount || 1} page</span></div></div>
+          <div class="dc-acts">
+            <span class="dc-abtn del" data-ca="del" title="Slide right to delete">${CARD_IC_DEL}</span>
+            <span class="dc-abtn" data-ca="ren" title="Rename">${CARD_IC_REN}</span>
+            <span class="dc-abtn" data-ca="cov" title="Cover">${CARD_IC_COV}</span>
+            <span class="dc-abtn" data-ca="exp" title="Export">${CARD_IC_EXP}</span>
+          </div>
+          <div class="dc-ren">
+            <div class="hx-inline-pill"><input type="text" class="hx-inline-inp dc-ren-inp" value="${escapeHtml(d.title)}" autocomplete="off"><span class="hx-inline-btn ok dc-ren-ok" title="Confirm">${CARD_IC_OK}</span></div>
+            <span class="dc-ren-x" title="Cancel">${CARD_IC_X}</span>
+          </div>
         </div>
+        <span class="dc-dots" title="More">${ICON_DOTS}</span>
       </div>`;
     const baffle = card.querySelector('.dc-baffle');
-    const acts = card.querySelector('.dc-acts');
     const delBtn = card.querySelector('.dc-abtn.del');
-    /* 全轨右滑删除：按住红垃圾桶，右侧 4 钮变轨道，滑到最右端原叉号处松手才触发删除 */
-    if (delBtn && acts) {
+    const renInp = card.querySelector('.dc-ren-inp');
+    const renOk = card.querySelector('.dc-ren-ok');
+    const renX = card.querySelector('.dc-ren-x');
+    const commitRename = async () => {
+      const nv = (renInp ? renInp.value : '').trim();
+      baffle.classList.remove('ren-on', 'acts-on');
+      if (!nv || nv === d.title) return;
+      d.title = nv; d.updatedAt = Date.now();
+      await Store.putDoc(d);
+      refreshLibrary();
+    };
+    if (renInp) {
+      renInp.addEventListener('pointerdown', e => e.stopPropagation());
+      renInp.addEventListener('click', e => e.stopPropagation());
+      renInp.addEventListener('keydown', e => {
+        if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); commitRename(); }
+        else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); baffle.classList.remove('ren-on', 'acts-on'); }
+      });
+    }
+    if (renOk) renOk.onclick = e => { e.stopPropagation(); commitRename(); };
+    if (renX) renX.onclick = e => { e.stopPropagation(); baffle.classList.remove('ren-on', 'acts-on'); };
+    /* 全轨右滑删除：按住红垃圾桶，右侧图标与三点隐去化作完整滑轨，滑到最右端原三点处松手才触发删除 */
+    if (delBtn && baffle) {
       let spid = null, sx = 0, maxD = 0, curD = 0, armed = false;
       const resetDel = () => {
         spid = null; curD = 0; armed = false;
-        acts.classList.remove('sliding', 'armed');
+        baffle.classList.remove('sliding', 'armed');
         delBtn.style.transform = '';
       };
       delBtn.addEventListener('pointerdown', e => {
         e.stopPropagation(); e.preventDefault();
         spid = e.pointerId; sx = e.clientX; curD = 0; armed = false;
-        maxD = Math.max(40, acts.clientWidth - delBtn.offsetWidth);
-        acts.classList.add('sliding');
+        maxD = Math.max(40, baffle.clientWidth - 20 - delBtn.offsetWidth);
+        baffle.classList.add('sliding');
         try { delBtn.setPointerCapture(spid); } catch (err) {}
       });
       delBtn.addEventListener('pointermove', e => {
@@ -19719,7 +19760,7 @@ function buildHomeGrid(fid) {
         const nowArmed = curD >= maxD - 10;
         if (nowArmed !== armed) {
           armed = nowArmed;
-          acts.classList.toggle('armed', armed);
+          baffle.classList.toggle('armed', armed);
           if (armed && navigator.vibrate) { try { navigator.vibrate(14); } catch (err) {} }
         }
       });
@@ -19735,7 +19776,7 @@ function buildHomeGrid(fid) {
     let lpT = null, lpX = 0, lpY = 0, lpFired = false;
     const lpClr = () => { if (lpT) { clearTimeout(lpT); lpT = null; } };
     card.addEventListener('pointerdown', e => {
-      if (e.target.closest && e.target.closest('.dc-dots, .dc-acts')) return;
+      if (e.target.closest && e.target.closest('.dc-dots, .dc-acts, .dc-ren')) return;
       lpClr(); lpFired = false; lpX = e.clientX; lpY = e.clientY;
       lpT = setTimeout(() => { lpT = null; lpFired = true; closeAllCardActs(null); HomeBatch.enter(d.id); }, 440);
     });
@@ -19743,14 +19784,20 @@ function buildHomeGrid(fid) {
     ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => card.addEventListener(ev, lpClr));
     card.onclick = e => {
       if (lpFired) { lpFired = false; return; }
+      if (e.target.closest && e.target.closest('.dc-ren')) { e.stopPropagation(); return; }
       const ab = e.target.closest && e.target.closest('.dc-abtn');
       if (ab) {
         e.stopPropagation();
         const act = ab.dataset.ca;
         if (act === 'del') return;
+        if (act === 'ren') {
+          baffle.classList.remove('acts-on');
+          baffle.classList.add('ren-on');
+          if (renInp) { renInp.value = d.title; setTimeout(() => { renInp.focus(); renInp.select(); }, 20); }
+          return;
+        }
         baffle.classList.remove('acts-on');
-        if (act === 'ren') textModal('Rename', 'Title', d.title, 'Save', async v => { d.title = v; d.updatedAt = Date.now(); await Store.putDoc(d); refreshLibrary(); });
-        else if (act === 'cov') setCoverModal(d);
+        if (act === 'cov') setCoverModal(d);
         else if (act === 'exp') { if (d.kind === 'docx') exportDocOriginal(d); else exportDocPdf(d); }
         return;
       }
@@ -19758,10 +19805,11 @@ function buildHomeGrid(fid) {
         e.stopPropagation();
         const willOpen = !baffle.classList.contains('acts-on');
         closeAllCardActs(willOpen ? baffle : null);
+        baffle.classList.remove('ren-on');
         baffle.classList.toggle('acts-on', willOpen);
         return;
       }
-      if (baffle.classList.contains('acts-on')) { baffle.classList.remove('acts-on'); return; }
+      if (baffle.classList.contains('acts-on') || baffle.classList.contains('ren-on')) { baffle.classList.remove('acts-on', 'ren-on'); return; }
       if (HomeBatch.on) { HomeBatch.toggle(d.id); return; }
       openDoc(d.id);
     };
