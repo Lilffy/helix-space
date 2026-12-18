@@ -1,7 +1,7 @@
 'use strict';
 /* UI 装配：文件库 + 文档视图 + 弹窗。引擎在 ink.js，存储在 store.js。 */
 const $ = id => document.getElementById(id);
-const APP_VER = '1.8.240';
+const APP_VER = '1.8.241';
 /* 错误日志：同步错误与未处理 Promise 拒绝都记下来，供诊断弹窗回传（v0.7.2 诊断版） */
 function pushErr(kind, msg, stack) {
   try {
@@ -689,7 +689,7 @@ function sampleGridDiag(grid, key) {
       const ri = cards[i].getBoundingClientRect();
       if (Math.abs(ri.left - r0.left) < 4 && ri.top > r0.top + 4) { second = 'nextRowTop=' + Math.round(ri.top) + ' prevBottom=' + Math.round(r0.bottom); overlap = ri.top < r0.bottom - 4; break; }
     }
-    const data = { homeV: 'v18240-mdfix', t: Date.now(), cols: getComputedStyle(grid).gridTemplateColumns, rows: getComputedStyle(grid).gridAutoRows, card0: Math.round(r0.width) + 'x' + Math.round(r0.height), second, overlap };
+    const data = { homeV: 'v18241-cardbar', t: Date.now(), cols: getComputedStyle(grid).gridTemplateColumns, rows: getComputedStyle(grid).gridAutoRows, card0: Math.round(r0.width) + 'x' + Math.round(r0.height), second, overlap };
     localStorage.setItem(key, JSON.stringify(data));
     if (overlap) pushErr('selfcheck', 'Grid cards overlap (' + key + ')', 'card0=' + data.card0 + ' cols=' + data.cols + ' rows=' + data.rows + ' ' + second);
   } catch (e) {}
@@ -792,7 +792,7 @@ function renderDocs() {
       }
       const sub = sel => { const el = c0.querySelector(sel); if (!el) return '-'; const r = el.getBoundingClientRect(); return Math.round(r.width) + 'x' + Math.round(r.height); };
       const im = c0.querySelector('.dc-preview img');
-      const data = { homeV: 'v18240-mdfix', q: libQ ? 1 : 0, t: Date.now(), cols: getComputedStyle(grid).gridTemplateColumns, rows: getComputedStyle(grid).gridAutoRows, card0: Math.round(r0.width) + 'x' + Math.round(r0.height),
+      const data = { homeV: 'v18241-cardbar', q: libQ ? 1 : 0, t: Date.now(), cols: getComputedStyle(grid).gridTemplateColumns, rows: getComputedStyle(grid).gridAutoRows, card0: Math.round(r0.width) + 'x' + Math.round(r0.height),
         aspect: c0cs.aspectRatio, container: c0cs.containerType, main: sub('.dc-main'), prev: sub('.dc-preview'),
         img: im ? ('nw=' + im.naturalWidth + 'x' + im.naturalHeight) : 'noimg', second, overlap };
       localStorage.setItem('notes.libdiag', JSON.stringify(data));
@@ -13023,6 +13023,11 @@ function setNativeInk(on) {
 })();
 
 const CHANGELOG = [
+  { v: '1.8.241', d: '2026-12-17', t: '文件卡片底部名带原位操作台 + 全轨右滑删除（取消旧双圈轮盘）', items: [
+    '文件卡片右上角三点按钮移入底部白色名带右侧，卡片封面彻底无遮挡。',
+    '点击名带三点后，名带原地切换为 5 个横向图标操作台：红垃圾桶（删除）/ 重命名 / 黑灰封面 / 导出 / 取消。',
+    '按住红色垃圾桶时右侧 4 钮隐去化作滑轨，拖至最右端原叉号处松手才触发删除，中途松手自动弹回零误删。'
+  ] },
   { v: '1.8.240', d: '2026-12-17', t: '修复 MD 块无法删除、分页裁切丢内容、文本与分页模式冲突及浮条残留', items: [
     '修复 mdReplaceChunk / mdReplaceImageSrc / 下方加段 误读 cm.end 导致删除与替换失效的致命 Bug，同时对齐独立图片行切片，任意块皆可一键精准删除与修改。',
     '修复 MD 分页后因图片异步加载导致页高偏矮、底部内容被裁切看似丢失的问题：图片加载完自动重测并撑开页高。',
@@ -19649,6 +19654,27 @@ function buildHomeGrid(fid) {
   const frag = document.createDocumentFragment();
   for (const f of homeChildFs) frag.appendChild(folderCardEl(f, x => openHomeTab(x.id)));
   const CHK_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5 9.5-10"/></svg>';
+  const CARD_IC_DEL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 6.8h17"/><path d="M8.5 6.8V5a1.5 1.5 0 0 1 1.5-1.5h4A1.5 1.5 0 0 1 15.5 5v1.8"/><path d="M5.6 6.8l1.1 12.1a2 2 0 0 0 2 1.8h6.6a2 2 0 0 0 2-1.8l1.1-12.1"/><path d="M9.8 11v5.5M14.2 11v5.5"/></svg>';
+  const CARD_IC_REN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 5.2H6.8A2.6 2.6 0 0 0 4.2 7.8v9.4a2.6 2.6 0 0 0 2.6 2.6h9.4a2.6 2.6 0 0 0 2.6-2.6v-5.7"/><path d="M18.4 4.2a1.7 1.7 0 0 1 2.4 2.4L12.6 14.8l-3.2.8.8-3.2 8.2-8.2Z"/></svg>';
+  const CARD_IC_COV = _hxDocIc('#191919', '#9ca3af', '<rect x="6.6" y="9.8" width="9.2" height="7.6" rx="1.6" stroke="#fff" stroke-width="1.35"/><circle cx="9.3" cy="12.2" r="1.0" fill="#fff"/><path d="M7.4 16.6l1.6-1.9q.45-.45.9 0l.8.8-1.2 1.2H7.4Z" fill="#fff"/><path d="M10.1 16.7l2.5-3.3q.45-.55.9 0l1.5 1.9v1.4h-4.9Z" fill="#fff"/>');
+  const CARD_IC_EXP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14.2V4.5"/><path d="m8.2 8.3 3.8-3.8 3.8 3.8"/><path d="M15.8 9.8h1.4a2.6 2.6 0 0 1 2.6 2.6v4.8a2.6 2.6 0 0 1-2.6 2.6H6.8a2.6 2.6 0 0 1-2.6-2.6v-4.8a2.6 2.6 0 0 1 2.6-2.6h1.4"/></svg>';
+  const CARD_IC_X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M6.5 6.5 17.5 17.5M17.5 6.5 6.5 17.5"/></svg>';
+  const closeAllCardActs = except => {
+    grid.querySelectorAll('.dc-baffle.acts-on').forEach(bf => { if (bf !== except) bf.classList.remove('acts-on'); });
+  };
+  const deleteCardDoc = async doc => {
+    state.docs = state.docs.filter(x => x.id !== doc.id);
+    state.shots = state.shots.filter(x => x.id !== doc.id);
+    try { const allPos = JSON.parse(localStorage.getItem('notes.lastpos') || '{}'); if (allPos[doc.id]) { delete allPos[doc.id]; localStorage.setItem('notes.lastpos', JSON.stringify(allPos)); } } catch (e) {}
+    if (typeof SP !== 'undefined' && SP.open && SP.mode === 'doc' && SP.docId === doc.id) { SP.docId = null; renderSecondDoc(); }
+    if ((state.doc && state.doc.id === doc.id) || state.openTabs.includes(doc.id)) closeTab(doc.id); else renderTabs();
+    if (!$('view-library').hidden) { renderFolders(); renderDocs(); }
+    if (window.TreePanel && TreePanel.open) { try { TreePanel.renderFolders(); } catch (e) {} }
+    if (state.homeActive) { try { buildHomeGrid(state.homeActive); } catch (e) {} }
+    await deleteStoredDoc(doc.id);
+    try { if (window.NotesBridge && NotesBridge.pdfRemove) NotesBridge.pdfRemove(doc.id); if (window.NotesBridge && NotesBridge.docRemove) NotesBridge.docRemove(doc.id); } catch (e) {}
+    refreshLibrary();
+  };
   for (const d of docs) {
     const card = document.createElement('button');
     const ct = docCardType(d);
@@ -19656,20 +19682,86 @@ function buildHomeGrid(fid) {
     card.dataset.did = d.id;
     card.innerHTML = `<div class="dc-full">${(d.cover || d.thumb) ? `<img src="${d.cover || d.thumb}" loading="lazy" decoding="async" alt="">` : '<span class="cover-empty">Blank</span>'}</div>
       <span class="dc-chk">${CHK_IC}</span>
-      <span class="dc-dots" title="More">${ICON_DOTS}</span>
-      <div class="dc-baffle"><span class="dc-ic">${tabKindIcon(ct)}</span><div class="dc-meta"><span class="dc-name">${escapeHtml(d.title)}</span><span class="dc-pages">${d.pageCount || 1} page</span></div></div>`;
+      <div class="dc-baffle">
+        <div class="dc-normal"><span class="dc-ic">${tabKindIcon(ct)}</span><div class="dc-meta"><span class="dc-name">${escapeHtml(d.title)}</span><span class="dc-pages">${d.pageCount || 1} page</span></div><span class="dc-dots" title="More">${ICON_DOTS}</span></div>
+        <div class="dc-acts">
+          <div class="dc-sd-track"></div>
+          <span class="dc-abtn del" data-ca="del" title="Slide right to delete">${CARD_IC_DEL}</span>
+          <span class="dc-abtn" data-ca="ren" title="Rename">${CARD_IC_REN}</span>
+          <span class="dc-abtn" data-ca="cov" title="Cover">${CARD_IC_COV}</span>
+          <span class="dc-abtn" data-ca="exp" title="Export">${CARD_IC_EXP}</span>
+          <span class="dc-abtn" data-ca="cls" title="Cancel">${CARD_IC_X}</span>
+        </div>
+      </div>`;
+    const baffle = card.querySelector('.dc-baffle');
+    const acts = card.querySelector('.dc-acts');
+    const delBtn = card.querySelector('.dc-abtn.del');
+    /* 全轨右滑删除：按住红垃圾桶，右侧 4 钮变轨道，滑到最右端原叉号处松手才触发删除 */
+    if (delBtn && acts) {
+      let spid = null, sx = 0, maxD = 0, curD = 0, armed = false;
+      const resetDel = () => {
+        spid = null; curD = 0; armed = false;
+        acts.classList.remove('sliding', 'armed');
+        delBtn.style.transform = '';
+      };
+      delBtn.addEventListener('pointerdown', e => {
+        e.stopPropagation(); e.preventDefault();
+        spid = e.pointerId; sx = e.clientX; curD = 0; armed = false;
+        maxD = Math.max(40, acts.clientWidth - delBtn.offsetWidth);
+        acts.classList.add('sliding');
+        try { delBtn.setPointerCapture(spid); } catch (err) {}
+      });
+      delBtn.addEventListener('pointermove', e => {
+        if (spid !== e.pointerId) return;
+        e.stopPropagation();
+        curD = Math.max(0, Math.min(maxD, e.clientX - sx));
+        delBtn.style.transform = 'translateX(' + curD + 'px)';
+        const nowArmed = curD >= maxD - 10;
+        if (nowArmed !== armed) {
+          armed = nowArmed;
+          acts.classList.toggle('armed', armed);
+          if (armed && navigator.vibrate) { try { navigator.vibrate(14); } catch (err) {} }
+        }
+      });
+      delBtn.addEventListener('pointerup', async e => {
+        if (spid !== e.pointerId) return;
+        e.stopPropagation();
+        const doDelete = armed && curD >= maxD - 10;
+        resetDel();
+        if (doDelete) await deleteCardDoc(d);
+      });
+      delBtn.addEventListener('pointercancel', e => { if (spid === e.pointerId) resetDel(); });
+    }
     let lpT = null, lpX = 0, lpY = 0, lpFired = false;
     const lpClr = () => { if (lpT) { clearTimeout(lpT); lpT = null; } };
     card.addEventListener('pointerdown', e => {
-      if (e.target.closest && e.target.closest('.dc-dots')) return;
+      if (e.target.closest && e.target.closest('.dc-dots, .dc-acts')) return;
       lpClr(); lpFired = false; lpX = e.clientX; lpY = e.clientY;
-      lpT = setTimeout(() => { lpT = null; lpFired = true; HomeBatch.enter(d.id); }, 440);
+      lpT = setTimeout(() => { lpT = null; lpFired = true; closeAllCardActs(null); HomeBatch.enter(d.id); }, 440);
     });
     card.addEventListener('pointermove', e => { if (lpT && Math.hypot(e.clientX - lpX, e.clientY - lpY) > 10) lpClr(); });
     ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => card.addEventListener(ev, lpClr));
     card.onclick = e => {
       if (lpFired) { lpFired = false; return; }
-      if (e.target.closest && e.target.closest('.dc-dots')) { docPop(d, card.querySelector('.dc-dots'), null); return; }
+      const ab = e.target.closest && e.target.closest('.dc-abtn');
+      if (ab) {
+        e.stopPropagation();
+        const act = ab.dataset.ca;
+        if (act === 'del') return;
+        baffle.classList.remove('acts-on');
+        if (act === 'ren') textModal('Rename', 'Title', d.title, 'Save', async v => { d.title = v; d.updatedAt = Date.now(); await Store.putDoc(d); refreshLibrary(); });
+        else if (act === 'cov') setCoverModal(d);
+        else if (act === 'exp') { if (d.kind === 'docx') exportDocOriginal(d); else exportDocPdf(d); }
+        return;
+      }
+      if (e.target.closest && e.target.closest('.dc-dots')) {
+        e.stopPropagation();
+        const willOpen = !baffle.classList.contains('acts-on');
+        closeAllCardActs(willOpen ? baffle : null);
+        baffle.classList.toggle('acts-on', willOpen);
+        return;
+      }
+      if (baffle.classList.contains('acts-on')) { baffle.classList.remove('acts-on'); return; }
       if (HomeBatch.on) { HomeBatch.toggle(d.id); return; }
       openDoc(d.id);
     };
