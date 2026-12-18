@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f8fa">
+  <title>Helix Player · 听力工作台</title>
+  <link rel="stylesheet" href="/static/styles.css?v=0.4.4">
+  <script src="/static/lucide.min.js" defer></script>
+  <script src="/static/app.js?v=0.4.4" defer></script>
+  <script src="/static/segments.js?v=0.4.3" defer></script>
+  <script src="/static/models.js?v=0.4.4" defer></script>
+  <script src="/static/muse.js?v=0.4.4" defer></script>
+  <script src="/static/edits.js?v=0.4.3" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/"><span class="brand-icon"><i data-lucide="audio-lines"></i></span>Helix <span>Player</span></a>
+    <span class="workspace-label">听力工作台</span>
+    <button id="open-models" class="model-open" title="管理语音模型"><i data-lucide="package"></i><span id="model-badge">语音模型</span></button>
+    <span class="local-status"><span></span>本地资料库</span>
+  </header>
+  <div class="workspace">
+    <aside class="library">
+      <div class="section-head"><h1>听力材料</h1><span id="unit-count" class="count">0</span></div>
+      <button class="primary import-button" id="import"><i data-lucide="plus"></i>导入音频</button>
+      <input id="upload" type="file" accept=".mp3,.wav,.m4a,.ogg,.flac,.aac,.webm,.opus" multiple hidden>
+      <label class="material-type-field" for="import-type">导入类型<select id="import-type"><option value="general">通用材料</option><option value="cet4">四级</option><option value="cet6">六级</option><option value="gaokao">高考</option><option value="practice">拼接练习</option><option value="talk">演讲 / TED</option></select></label>
+      <label class="search"><i data-lucide="search"></i><input id="search" type="search" placeholder="搜索材料" aria-label="搜索材料"></label>
+      <select id="filter-type" class="material-filter" aria-label="按材料类型筛选"><option value="all">全部类型</option><option value="general">通用材料</option><option value="cet4">四级</option><option value="cet6">六级</option><option value="gaokao">高考</option><option value="practice">拼接练习</option><option value="talk">演讲 / TED</option></select>
+      <div class="list-label">全部材料</div>
+      <div id="unit-list" class="unit-list" aria-label="听力材料列表"></div>
+      <div class="library-footer"><i data-lucide="hard-drive"></i><span id="storage">0 个材料</span><span class="version">v0.4.4</span></div>
+    </aside>
+    <main>
+      <div class="breadcrumb">我的资料库<i data-lucide="chevron-right"></i><span id="breadcrumb-name">未选择材料</span></div>
+      <section class="unit-header">
+        <div class="title-group"><span class="eyebrow">LISTENING SESSION</span><h2 id="unit-title">从一段听力开始</h2><p id="unit-meta">暂无音频</p></div>
+        <div class="actions"><button id="rename" class="icon-button" title="编辑材料" aria-label="编辑材料" disabled><i data-lucide="pencil"></i></button><button id="delete" class="icon-button danger" title="删除材料" aria-label="删除材料" disabled><i data-lucide="trash-2"></i></button></div>
+      </section>
+      <section class="player" aria-label="音频播放器">
+        <div class="player-top"><span><span class="signal-dot"></span><span id="play-state">等待音频</span></span><span id="format-tag">AUDIO</span></div>
+        <div class="waveform" id="waveform" aria-hidden="true"></div>
+        <div id="segment-markers" class="segment-markers" aria-label="分段位置"></div>
+        <input id="progress" class="progress" type="range" min="0" max="100" step="0.01" value="0" aria-label="播放进度" disabled>
+        <div class="time-row"><span id="current-time">00:00</span><span id="duration">00:00</span></div>
+        <div class="transport">
+          <label class="speed"><select id="speed" aria-label="播放倍速"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1.0×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2.0×</option></select></label>
+          <div class="play-buttons"><button id="back" class="icon-button" title="后退 10 秒" aria-label="后退 10 秒" disabled><i data-lucide="rotate-ccw"></i><small>10</small></button><button id="play" class="play-button" aria-label="播放" disabled><i data-lucide="play"></i></button><button id="forward" class="icon-button" title="前进 10 秒" aria-label="前进 10 秒" disabled><i data-lucide="rotate-cw"></i><small>10</small></button></div>
+          <div class="volume"><button id="mute" class="icon-button" title="静音" aria-label="静音"><i data-lucide="volume-2"></i></button><input id="volume" type="range" min="0" max="1" step="0.01" value="1" aria-label="音量"></div>
+        </div>
+        <div class="seek-settings" aria-label="跳转设置">
+          <label for="back-seconds">回退 <input id="back-seconds" type="number" min="1" max="600" step="1" value="10" required> 秒</label>
+          <label for="forward-seconds">快进 <input id="forward-seconds" type="number" min="1" max="600" step="1" value="10" required> 秒</label>
+        </div>
+        <audio id="audio" preload="metadata"></audio>
+      </section>
+      <section class="transcript-section">
+        <div class="section-head"><h3><i data-lucide="align-left"></i>转录文本</h3><div class="transcript-actions"><span id="transcript-status" class="status-tag">未转录</span><button id="transcribe" title="转录音频" aria-label="转录音频" hidden><i data-lucide="audio-lines"></i>转录音频</button></div></div>
+        <div id="transcript-content" class="transcript-empty"><span class="empty-icon"><i data-lucide="text-select"></i></span><h4>暂无转录文本</h4><p>这段材料还没有转录记录</p></div>
+      </section>
+      <div id="drop-zone" class="drop-zone"><i data-lucide="upload"></i>拖放音频到此处导入<span>MP3 · WAV · M4A · OGG · FLAC · AAC · WEBM · OPUS</span></div>
+    </main>
+    <aside class="segments">
+      <div class="section-head"><h3>材料分段</h3><span id="segment-count" class="count">0</span></div>
+      <div class="muse-toolbar"><button id="open-muse" title="适用于顺序播报题号的材料" disabled><i data-lucide="scan-text"></i>Muse 题号识别</button><button id="open-muse-import" class="icon-button" title="导入 Muse 报告" aria-label="导入 Muse 报告" disabled><i data-lucide="folder-input"></i></button></div>
+      <p id="muse-state" class="segment-status" role="status"></p>
+      <button id="muse-result" hidden>查看 Muse 结果</button>
+      <details class="question-markers"><summary id="question-marker-summary">题号标记 · 0</summary><div id="question-marker-list"></div></details>
+      <button id="group-materials" class="material-group-button" title="匹配新闻、对话、篇章标题与题号提示" disabled><i data-lucide="layers"></i>按题型细分</button>
+      <div class="segment-tools">
+        <button id="add-segment" class="icon-button" title="新增分段" aria-label="新增分段" disabled><i data-lucide="plus"></i></button>
+        <button id="detect-segments" class="icon-button" title="静音分段" aria-label="静音分段" disabled><i data-lucide="scissors"></i></button>
+        <button id="import-segments" class="icon-button" title="导入分段 JSON" aria-label="导入分段 JSON" disabled><i data-lucide="file-up"></i></button>
+        <button id="export-segments" class="icon-button" title="导出分段 JSON" aria-label="导出分段 JSON" disabled><i data-lucide="file-down"></i></button>
+        <input id="segment-upload" type="file" accept=".json,application/json" hidden>
+      </div>
+      <button id="open-edit-queue" class="edit-queue-open" disabled><i data-lucide="list-ordered"></i>音频编辑</button>
+      <p id="segment-status" class="segment-status" role="status"></p>
+      <div id="segment-list" class="segment-list"></div>
+      <button id="full-audio" class="segment-footer" disabled><i data-lucide="layers"></i>完整音频<span id="full-duration">--:--</span></button>
+    </aside>
+  </div>
+  <div id="notice" role="status" aria-live="polite" hidden></div>
+  <dialog id="model-dialog"><form id="model-form"><h3>语音模型</h3><p id="model-help"></p><div id="model-list"></div><label class="model-file-label">选择模型 ZIP<input id="model-file" type="file" accept=".zip,application/zip" required></label><p id="model-import-status" role="status"></p><div class="dialog-actions"><button type="button" id="cancel-model">关闭</button><button class="primary" id="install-model" type="submit"><i data-lucide="folder-input"></i>导入模型</button></div></form></dialog>
+  <dialog id="edit-dialog"><form id="edit-form"><h3>编辑材料</h3><label for="unit-name">材料名称</label><input id="unit-name" maxlength="120" required><label for="unit-type">材料类型</label><select id="unit-type"><option value="general">通用材料</option><option value="cet4">四级</option><option value="cet6">六级</option><option value="gaokao">高考</option><option value="practice">拼接练习</option><option value="talk">演讲 / TED</option></select><div class="dialog-actions"><button type="button" id="cancel-edit">取消</button><button class="primary" type="submit">保存</button></div></form></dialog>
+  <dialog id="delete-dialog"><form id="delete-form"><h3>删除材料？</h3><p>音频文件和这份材料的记录将从本机删除。</p><div class="dialog-actions"><button type="button" id="cancel-delete">取消</button><button class="delete-confirm" type="submit">删除</button></div></form></dialog>
+  <dialog id="segment-dialog"><form id="segment-form"><h3 id="segment-dialog-title">新增分段</h3>
+    <label>名称<input id="segment-name" type="text" maxlength="120"></label>
+    <div class="segment-fields"><label>分段类型<select id="segment-kind"><option value="material">完整材料（旧版）</option><option value="body">材料正文</option><option value="prompt">题前提示</option><option value="question">单道问题</option><option value="exam_intro">考试说明</option><option value="section_intro">题型介绍</option></select></label><label>前置（秒）<input id="segment-lead-in" type="number" min="0" max="5" step="0.1" value="1" required></label></div>
+    <div class="segment-fields"><label>原始起点（秒）<input id="segment-start" type="number" min="0" step="0.001" required></label><label>终点（秒）<input id="segment-end" type="number" min="0.001" step="0.001" required></label></div>
+    <div class="segment-fields"><label>起始题号（可选）<input id="question-start" type="number" min="1" step="1"></label><label>结束题号（可选）<input id="question-end" type="number" min="1" step="1"></label></div>
+    <div class="dialog-actions"><button type="button" id="cancel-segment">取消</button><button id="save-segment" class="primary" type="submit">保存</button></div>
+  </form></dialog>
+  <dialog id="segment-review-dialog"><form id="segment-review-form"><h3>确认分段</h3><p id="segment-review-summary"></p><div id="segment-preview"></div><p id="segment-replace-notice">保存后将替换当前材料的分段与题号标记。</p><div class="dialog-actions"><button type="button" id="cancel-review">取消</button><button id="apply-segments" class="primary" type="submit">保存分段</button></div></form></dialog>
+  <dialog id="edit-queue-dialog"><div class="edit-queue-panel"><h3>音频编辑</h3><div class="edit-queue-head"><span id="edit-queue-summary">0 段</span><button id="edit-queue-reset" type="button" title="全部加入" aria-label="全部加入"><i data-lucide="list-restart"></i>全部加入</button></div><div id="edit-queue-list" class="edit-queue-list"></div><div id="edit-queue-available" class="edit-queue-available" hidden><h4>未加入的分段</h4><div id="edit-queue-unused"></div></div><p id="edit-queue-status" role="status"></p><div class="dialog-actions"><button type="button" id="cancel-edit-queue">取消</button><button type="button" id="save-edit-queue">保存顺序</button><button type="button" id="export-edit-queue" class="primary"><i data-lucide="download"></i>拼接并导出 WAV</button></div></div></dialog>
+  <dialog id="muse-dialog"><form id="muse-form"><h3>Muse 题号识别</h3><div class="segment-fields"><label>模型<select id="muse-model"><option value="tiny.en" selected>tiny.en · 快速</option><option value="base.en">base.en</option><option value="small.en">small.en</option><option value="medium.en">medium.en</option></select></label><label>预期题数<input id="muse-expected" type="number" min="1" max="100" step="1" value="25" required></label></div><div class="segment-fields"><label>运算设备<select id="muse-device"><option value="auto">自动 · 优先 GPU</option><option value="cuda">GPU</option><option value="cpu">CPU</option></select></label><label>解码方式<select id="muse-beam"><option value="1">快速</option><option value="5">精细</option></select></label></div><p>适用于按顺序播报题号的听力材料。无题号的音频可直接转录。首次使用所选模型可能需要下载。</p><div class="dialog-actions"><button type="button" id="cancel-muse">取消</button><button id="start-muse" class="primary" type="submit">开始分析</button></div></form></dialog>
+  <dialog id="muse-result-dialog"><form id="muse-result-form"><h3>Muse 识别结果</h3><p id="muse-summary"></p><div id="muse-cuts"></div><p>应用后替换题号标记与转录文本，保留现有材料分段。逐题切片可单独下载。</p><div id="muse-downloads"></div><div class="dialog-actions"><button type="button" id="close-muse-result">关闭</button><button id="apply-muse" class="primary" type="submit">应用结果</button></div></form></dialog>
+  <dialog id="muse-import-dialog"><form id="muse-import-form"><h3>导入 Muse 报告</h3><label>slice_report.json<input id="muse-report-file" type="file" accept=".json" required></label><label>transcript_words.json<input id="muse-transcript-file" type="file" accept=".json" required></label><p>请选择当前音频对应的原始报告。导入会替换题号标记和转录，保留材料分段。</p><div class="dialog-actions"><button type="button" id="cancel-muse-import">取消</button><button class="primary" type="submit">导入</button></div></form></dialog>
+</body>
+</html>

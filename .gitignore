@@ -1,0 +1,24 @@
+# Built APKs, zips & signing keys
+*.apk
+*.aab
+*.keystore
+*.jks
+Helix-v*.zip
+Helix Player/build/
+Helix Player/dist/
+
+# Android / Gradle build artifacts & local paths
+android-gradle/.gradle/
+android-gradle/build/
+android-gradle/app/build/
+android-gradle/local.properties
+android-gradle/app/src/main/assets/www/
+build-manual/
+
+# Node / OS / Editor
+node_modules/
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+*.hxtmp

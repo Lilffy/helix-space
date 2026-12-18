@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Helix Space</title>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+</head>
+<body class="booting">
+
+<!-- ============ Library ============ -->
+<div id="view-library" class="view" hidden>
+  <aside id="lib-side">
+    <div class="lib-title"><span>Helix Space</span><img class="lib-logo" src="img/helix-h.png" alt=""></div>
+    <button id="btn-gallery" class="side-nav" title="Library"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>Library</button>
+    <button id="btn-browser-lib" class="side-nav" title="Browser"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.2"/><path d="M2.8 12h18.4"/><path d="M12 2.8c2.9 2.6 4.3 5.7 4.3 9.2s-1.4 6.6-4.3 9.2c-2.9-2.6-4.3-5.7-4.3-9.2s1.4-6.6 4.3-9.2z"/></svg>Browser</button>
+    <button id="btn-new-folder" class="side-btn"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 10v6M9 13h6"/><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg></button>
+    <div id="folder-list"></div>
+    <div id="lib-side-bottom">
+      <button id="btn-ai-settings" class="side-plain" title="Settings"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11.15 2.49A1.7 1.7 0 0 1 12.85 2.49L19.81 6.51A1.7 1.7 0 0 1 20.66 7.98L20.66 16.02A1.7 1.7 0 0 1 19.81 17.49L12.85 21.51A1.7 1.7 0 0 1 11.15 21.51L4.19 17.49A1.7 1.7 0 0 1 3.34 16.02L3.34 7.98A1.7 1.7 0 0 1 4.19 6.51Z"/><circle cx="12" cy="12" r="2.9"/></svg></button>
+      <button id="btn-diag" class="side-plain" title="Diagnostics"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v5"/><path d="M12 16.5v.5"/><path d="M10.3 3.9 2.6 17a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg></button>
+    </div>
+  </aside>
+  <main id="lib-main">
+    <div id="lib-topbar">
+      <div id="lib-heading">All notes</div>
+      <button id="btn-search" class="icon-btn" title="Search files"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7.2"/><path d="m21 21-4.3-4.3"/></svg></button>
+      <button id="btn-create" class="icon-btn" title="Create"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button>
+    </div>
+    <div id="lib-searchbar" hidden><input id="lib-search-input" type="text" placeholder="Search by title…"><button id="lib-search-close" class="icon-btn" title="Close search"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+    <div id="doc-grid"></div>
+    <div id="lib-empty" class="empty-hint" hidden data-zh="点右上角 + 新建">Tap + at the top right to create</div>
+  </main>
+</div>
+
+<!-- ============ Gallery ============ -->
+<div id="gallery-view" class="view" hidden>
+  <div id="gal-topbar">
+    <button id="gal-back" class="icon-btn" title="Back"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg></button>
+    <b>Gallery</b><span id="gal-count"></span>
+  </div>
+  <div id="gal-grid"></div>
+  <div id="gal-empty" class="empty-hint" hidden>Browser screenshots are saved here</div>
+</div>
+<div id="gallery-viewer" hidden>
+  <div id="gal-viewer-bar">
+    <button id="gal-v-close" class="icon-btn" title="Close"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    <span class="gal-v-spacer"></span>
+    <button id="gal-v-notebook" class="ghost-btn">Save as notebook</button>
+    <button id="gal-v-export" class="ghost-btn">Export</button>
+    <button id="gal-v-del" class="ghost-btn danger">Delete</button>
+  </div>
+  <img id="gal-viewer-img" alt="">
+</div>
+
+<!-- ============ Library hub (v0.35.0)：非笔记内容中心 ============ -->
+<div id="hub-view" class="view" hidden>
+  <div id="hub-topbar">
+    <button id="hub-back" class="icon-btn" title="Back"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg></button>
+    <b>Library</b>
+  </div>
+  <div class="seg" id="hub-tabs">
+    <button data-hub="agent" class="active" data-zh="AI 文件">Agent files</button>
+    
+    <button data-hub="web" data-zh="网页工具">Web tools</button>
+    <button data-hub="exports" data-zh="文件导出">File export</button>
+  </div>
+  <div id="hub-body"></div>
+</div>
+<div id="plugin-view" class="view" hidden>
+  <div id="plugin-topbar">
+    <button id="plugin-back" class="icon-btn" title="Back"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg></button>
+    <b id="plugin-title" data-zh="插件">Plugin</b>
+  </div>
+  <div id="plugin-body"></div>
+</div>
+
+<!-- ============ Doc ============ -->
+<div id="view-doc" class="view">
+  <div id="strip-dock" hidden><div id="strip"><div id="strip-desks"></div></div></div><div id="plugin-capsule" hidden></div><div id="tree-panel" hidden><div id="tree-special"><button id="tree-sp-mobi" class="tree-sp-row"><span class="sp-ic sp-mobi"><img class="h-ic" src="img/helix-h.png" alt="Mobi"></span><span class="tr-name">Mobi</span></button><button id="tree-sp-browser" class="tree-sp-row"><span class="sp-ic"><svg viewBox="0 0 24 24" fill="none"><rect x="2" y="2" width="20" height="20" rx="5.6" fill="#3b8ef9"/><circle cx="12" cy="12.2" r="6.3" fill="#b8dcff"/><path d="M4.6 16.8C3.6 15.2 6.8 10.8 11.6 8.0 16.4 5.2 20.1 6.0 19.6 8.0 19.1 10.1 15.4 13.6 10.8 16.0 7.5 17.7 5.2 17.8 4.6 16.8Z" fill="#ffffff" opacity="0.82"/><path d="M6.4 14.8A6.3 6.3 0 0 1 16.6 7.8C14.0 10.6 10.0 13.2 6.4 14.8Z" fill="#ffffff"/></svg></span><span class="tr-name">Browser</span></button><button id="tree-sp-library" class="tree-sp-row"><span class="sp-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span><span class="tr-name">Library</span></button><div id="tree-sp-plugins-wrap"><button id="tree-sp-plugins" class="tree-sp-row"><span class="sp-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><path d="M17 13.5h3.5v7H13.5V17a3.5 3.5 0 0 1 3.5-3.5z"/></svg></span><span class="tr-name">Plugins</span><span class="sp-chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></span></button><div id="tree-plugins-list" hidden></div></div></div><div id="tree-bar"><div id="tree-bar-normal" class="tree-sec tree-sec-flex"><span>Folders</span><span class="tree-sec-btns"><span id="tree-add-wrap" class="hx-add-wrap"><button id="tree-new-file" class="tree-sec-add hx-add-sub" title="New file" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3.5H7.2A2.2 2.2 0 0 0 5 5.7v12.6a2.2 2.2 0 0 0 2.2 2.2h4.2"/><path d="M14 3.5 18.5 8v3.2"/><path d="M14 3.5V8h4.5"/><circle cx="17.2" cy="17.2" r="4.3"/><path d="M17.2 15.2v4M15.2 17.2h4"/></svg></button><button id="tree-new-folder" class="tree-sec-add hx-add-sub" title="New folder" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 7.2A2.2 2.2 0 0 1 5.4 5h4.1l2 2.3h7.1a2.2 2.2 0 0 1 2.2 2.2v2.2"/><path d="M3.2 7.2v10.1a2.2 2.2 0 0 0 2.2 2.2h6.2"/><circle cx="17.2" cy="17.2" r="4.3"/><path d="M17.2 15.2v4M15.2 17.2h4"/></svg></button><button id="tree-add-toggle" class="tree-sec-add" title="New"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></span><button id="tree-search-open" class="tree-sec-add" title="Search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round"><circle cx="11" cy="11" r="6.8"/><path d="m20 20-4.2-4.2"/></svg></button></span></div><div id="tree-bar-search" class="tree-search-row" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round"><circle cx="11" cy="11" r="6.8"/><path d="m20 20-4.2-4.2"/></svg><input id="tree-search" type="text" placeholder="Search files" data-zh="搜索文件" autocomplete="off"><button id="tree-search-close" class="hx-flat-btn sm" title="Close search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div><div id="tree-batchbar" class="hx-tb-pill" hidden><span id="tree-batch-count">0</span><div class="hx-act-bar" id="tree-act-bar"><div class="sd-host" id="tree-batch-del-host"><div class="sd-track"></div><button id="tree-batch-del" class="hx-flat-btn danger" title="Slide right to delete"><svg class="sd-ring" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" pathLength="100" fill="none" stroke="#ef4444" stroke-width="2.6" stroke-dasharray="0 100" transform="rotate(-90 20 20)"/></svg><svg class="sd-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 6.8h17"/><path d="M8.5 6.8V5a1.5 1.5 0 0 1 1.5-1.5h4A1.5 1.5 0 0 1 15.5 5v1.8"/><path d="M5.6 6.8l1.1 12.1a2 2 0 0 0 2 1.8h6.6a2 2 0 0 0 2-1.8l1.1-12.1"/><path d="M9.8 11v5.5M14.2 11v5.5"/></svg></button></div><button id="tree-batch-more" class="hx-flat-btn" title="More"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95"><circle cx="12" cy="12" r="8.8"/><circle cx="8.3" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="15.7" cy="12" r="1.2" fill="currentColor" stroke="none"/></svg></button><button id="tree-batch-done" class="hx-flat-btn" title="Done"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div></div></div><div id="tree-scroll"><div id="tree-results" hidden></div><div id="tree-pane-folders"><div id="tree-folders"></div></div></div><div id="tree-foot"><button id="tree-settings" class="hx-flat-btn" title="Settings"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M11.15 2.49A1.7 1.7 0 0 1 12.85 2.49L19.81 6.51A1.7 1.7 0 0 1 20.66 7.98L20.66 16.02A1.7 1.7 0 0 1 19.81 17.49L12.85 21.51A1.7 1.7 0 0 1 11.15 21.51L4.19 17.49A1.7 1.7 0 0 1 3.34 16.02L3.34 7.98A1.7 1.7 0 0 1 4.19 6.51Z"/><circle cx="12" cy="12" r="2.9"/></svg></button><div style="flex:1"></div><button id="tree-split" class="hx-flat-btn" title="Split"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M12 5v14"/></svg></button></div></div>
+  <div id="tab-bar"><button id="strip-orb" class="strip-orb" title="Toggle sidebar"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9.2 4v16"/></svg></button><div id="tabs"></div></div>
+  <div id="toolbar"><div id="toolbar-track">
+    <button id="btn-undo" class="icon-btn" title="Undo"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+    <button id="btn-redo" class="icon-btn" title="Redo"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
+    <div class="tool-sep"></div>
+    <div class="tool-group" id="tool-group">
+      <button data-tool="pen" class="tool-btn hx-real-tool active" title="Pen"><svg class="hx-tl-svg" viewBox="-14 0 28 58" fill="none"><defs><linearGradient id="hx-tl-w" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#c4cad4"/><stop offset="14%" stop-color="#eef1f5"/><stop offset="28%" stop-color="#ffffff"/><stop offset="54%" stop-color="#f5f7fa"/><stop offset="80%" stop-color="#d8dde5"/><stop offset="94%" stop-color="#b7bec8"/><stop offset="100%" stop-color="#cfd5de"/></linearGradient><linearGradient id="hx-tl-c" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#bcc3ce"/><stop offset="24%" stop-color="#ffffff"/><stop offset="58%" stop-color="#ebeef3"/><stop offset="86%" stop-color="#b4bbc6"/><stop offset="100%" stop-color="#cfd4dc"/></linearGradient><linearGradient id="hx-tl-m" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#525864"/><stop offset="24%" stop-color="#e5e7eb"/><stop offset="38%" stop-color="#ffffff"/><stop offset="68%" stop-color="#8b929e"/><stop offset="88%" stop-color="#474d58"/><stop offset="100%" stop-color="#9ca3af"/></linearGradient><linearGradient id="hx-tl-g" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#cfd4dc"/><stop offset="40%" stop-color="#e9ecf1"/><stop offset="100%" stop-color="#ffffff"/></linearGradient></defs><circle cx="0" cy="2.2" r="1.4" fill="#18181b"/><path d="M-1.5 3.4 L1.5 3.4 L2.2 6.8 L-2.2 6.8 Z" fill="url(#hx-tl-m)"/><path d="M-6 21.5 L-2.2 6.8 L2.2 6.8 L6 21.5 Z" fill="url(#hx-tl-c)" stroke="#cbd5e1" stroke-width="0.45"/><path d="M-3.5 21 L-1.2 7.5 L0 7.5 L-1.5 21 Z" fill="#ffffff" opacity="0.72"/><rect x="-6.1" y="21.2" width="12.2" height="1.2" fill="url(#hx-tl-m)"/><rect class="hx-tl-tint" x="-6.1" y="22.4" width="12.2" height="4.4"/><rect x="-3.4" y="22.4" width="2.2" height="4.4" fill="#ffffff" opacity="0.32"/><rect x="-6.1" y="26.8" width="12.2" height="1.2" fill="url(#hx-tl-m)"/><rect x="-6" y="28" width="12" height="32" fill="url(#hx-tl-w)" stroke="#cbd5e1" stroke-width="0.45"/><rect x="-3.4" y="28" width="2.2" height="32" fill="#ffffff" opacity="0.65"/></svg></button>
+      <button data-tool="highlighter" class="tool-btn hx-real-tool" title="Highlighter"><svg class="hx-tl-svg" viewBox="-14 0 28 58" fill="none"><path class="hx-tl-htip" d="M-6.2 12 L-6.2 5.8 L6.2 0.8 L6.2 12 Z"/><path d="M-6.2 5.8 L6.2 0.8 L6.2 3.6 L-6.2 8.2 Z" fill="#ffffff" opacity="0.42"/><path d="M-6.2 12 L-6.2 5.8 L6.2 0.8 L6.2 12 Z" stroke="rgba(15,23,42,.22)" stroke-width="0.5"/><rect x="-6.4" y="11.8" width="12.8" height="1.4" fill="#cbd5e1"/><path d="M-8.4 22.5 L-6.3 13.2 L6.3 13.2 L8.4 22.5 Z" fill="url(#hx-tl-c)" stroke="#cbd5e1" stroke-width="0.45"/><path d="M-5.2 22 L-4 13.8 L-2 13.8 L-2.8 22 Z" fill="#ffffff" opacity="0.68"/><rect x="-8.6" y="22.4" width="17.2" height="2.4" fill="url(#hx-tl-m)"/><rect x="-8.6" y="24.8" width="17.2" height="35" fill="url(#hx-tl-w)" stroke="#cbd5e1" stroke-width="0.45"/><rect x="-2.4" y="29" width="4.8" height="16" rx="2.4" fill="url(#hx-tl-g)" stroke="#cbd5e1" stroke-width="0.5"/></svg></button>
+      <button data-tool="eraser" class="tool-btn hx-real-tool" title="Eraser"><svg class="hx-tl-svg" viewBox="-14 0 28 58" fill="none"><defs><linearGradient id="hx-tl-e" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#cfd4dd"/><stop offset="10%" stop-color="#f3f5f8"/><stop offset="22%" stop-color="#ffffff"/><stop offset="80%" stop-color="#f7f9fb"/><stop offset="92%" stop-color="#d7dce4"/><stop offset="100%" stop-color="#c3c9d3"/></linearGradient><linearGradient id="hx-tl-et" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#ffffff"/><stop offset="100%" stop-color="#e5e8ef"/></linearGradient></defs><path d="M-11.5 9.5 Q-11.5 4 -6 4 L6 4 Q11.5 4 11.5 9.5 L11.5 58 L-11.5 58 Z" fill="url(#hx-tl-e)" stroke="#c7cdd7" stroke-width="0.75"/><path d="M-10 8 Q-10 5.3 -6 5.3 L6 5.3 Q10 5.3 10 8 L9 10.6 L-9 10.6 Z" fill="url(#hx-tl-et)"/><line x1="-8" y1="10.6" x2="8" y2="10.6" stroke="#e2e6ed" stroke-width="0.6"/><g fill="#8c95a3" transform="translate(-5.4, 15)"><rect x="0" y="0" width="3.1" height="3.1" rx="0.6"/><rect x="3.9" y="3.3" width="3.1" height="3.1" rx="0.6"/><rect x="7.8" y="0" width="3.1" height="3.1" rx="0.6"/></g><line x1="-6.5" y1="25" x2="6.5" y2="25" stroke="#cbd5e1" stroke-width="0.95"/><path d="M-5 32 C-2 28 2 36 5 32" stroke="#8c95a3" stroke-width="1.45" stroke-linecap="round"/></svg></button>
+      <button data-tool="lasso" class="tool-btn hx-real-tool" title="Lasso"><svg class="hx-tl-svg" viewBox="-14 0 28 58" fill="none"><path d="M-2.7 9.8 C-2.5 6.0 -1.3 4.2 0 4.2 C1.3 4.2 2.5 6.0 2.7 9.8 Z" fill="url(#hx-tl-m)"/><path d="M-6 21.5 L-2.7 9.8 L2.7 9.8 L6 21.5 Z" fill="url(#hx-tl-c)" stroke="#cbd5e1" stroke-width="0.45"/><path d="M-3.5 21 L-1.4 10.4 L-0.1 10.4 L-1.5 21 Z" fill="#ffffff" opacity="0.7"/><rect x="-6.1" y="21.4" width="12.2" height="1.2" fill="url(#hx-tl-m)"/><rect x="-6" y="22.6" width="12" height="36" fill="url(#hx-tl-w)" stroke="#cbd5e1" stroke-width="0.45"/><rect x="-3.8" y="27.2" width="7.6" height="7.6" rx="1.2" fill="#ffffff" stroke="#64748b" stroke-width="0.75" stroke-dasharray="1.8 1.2"/><path d="M-2.5 33.4 L2.5 28.4 M-0.3 33.7 L2.9 30.5 M-2.9 31.1 L0.3 27.9" stroke="#94a3b8" stroke-width="0.75"/></svg></button>
+      <button data-tool="stamp" class="tool-btn hx-real-tool" title="Stamp (tap again for shape and size)"><svg class="hx-tl-svg" viewBox="-14 0 28 58" fill="none"><defs><linearGradient id="hx-sb-ac" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#d8dee8" stop-opacity="0.62"/><stop offset="18%" stop-color="#ffffff" stop-opacity="0.88"/><stop offset="44%" stop-color="#f8fafc" stop-opacity="0.34"/><stop offset="76%" stop-color="#e2e8f0" stop-opacity="0.48"/><stop offset="92%" stop-color="#ffffff" stop-opacity="0.78"/><stop offset="100%" stop-color="#cbd5e1" stop-opacity="0.65"/></linearGradient><linearGradient id="hx-sb-gl" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#ffffff" stop-opacity="0.92"/><stop offset="60%" stop-color="#ffffff" stop-opacity="0.18"/><stop offset="100%" stop-color="#ffffff" stop-opacity="0"/></linearGradient><linearGradient id="hx-sb-kn" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#6b7280"/><stop offset="22%" stop-color="#b8bfc9"/><stop offset="44%" stop-color="#dce1e8"/><stop offset="76%" stop-color="#848b97"/><stop offset="100%" stop-color="#5c626e"/></linearGradient></defs><rect class="hx-stmp-pad" x="-7.6" y="6.8" width="15.2" height="6.8" rx="1"/><rect x="-8.0" y="12.6" width="16.0" height="1.6" fill="#94a3b8" opacity="0.6"/><path d="M-11.0 5.0 Q-11.0 1.4 -7.4 1.4 L7.4 1.4 Q11.0 1.4 11.0 5.0 L11.0 13.0 Q11.0 14.5 9.6 14.5 L-9.6 14.5 Q-11.0 14.5 -11.0 13.0 Z" fill="url(#hx-sb-ac)" stroke="#cbd5e1" stroke-width="0.45"/><line x1="-8.8" y1="3.1" x2="8.8" y2="3.1" stroke="#ffffff" stroke-width="0.7" opacity="0.9"/><path d="M-9.4 3.6 L-2.2 2.0 L2.2 2.0 L-9.4 10.6 Z" fill="url(#hx-sb-gl)"/><rect x="-9.6" y="15.0" width="19.2" height="5.4" rx="0.7" fill="url(#hx-sb-kn)"/><g stroke="#3f4652" stroke-width="0.55" opacity="0.55"><line x1="-7.2" y1="15.4" x2="-7.2" y2="20.0"/><line x1="-4.8" y1="15.4" x2="-4.8" y2="20.0"/><line x1="-2.4" y1="15.4" x2="-2.4" y2="20.0"/><line x1="0" y1="15.4" x2="0" y2="20.0"/><line x1="2.4" y1="15.4" x2="2.4" y2="20.0"/><line x1="4.8" y1="15.4" x2="4.8" y2="20.0"/><line x1="7.2" y1="15.4" x2="7.2" y2="20.0"/></g><rect x="-8.6" y="20.4" width="17.2" height="38" fill="url(#hx-tl-w)" stroke="#cbd5e1" stroke-width="0.45"/><rect x="-8.6" y="20.4" width="17.2" height="1.8" fill="#0f172a" opacity="0.10"/><rect x="-5.4" y="20.4" width="2.6" height="38" fill="#ffffff" opacity="0.62"/></svg></button>
+      <button data-tool="read" class="tool-btn hx-real-tool" title="Tap & Read"><svg class="hx-tl-svg" viewBox="-14 0 28 58" fill="none"><defs><linearGradient id="hx-sc-rm" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#8b929d"/><stop offset="16%" stop-color="#f1f4f8"/><stop offset="50%" stop-color="#d4dae3"/><stop offset="84%" stop-color="#ffffff"/><stop offset="100%" stop-color="#7f8692"/></linearGradient><linearGradient id="hx-sc-ob" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#272d38"/><stop offset="32%" stop-color="#0e1117"/><stop offset="76%" stop-color="#080a0e"/><stop offset="100%" stop-color="#1b212c"/></linearGradient><linearGradient id="hx-sc-cr" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#ffffff" stop-opacity="0.92"/><stop offset="30%" stop-color="#eef2f6" stop-opacity="0.58"/><stop offset="60%" stop-color="#ffffff" stop-opacity="0.76"/><stop offset="100%" stop-color="#dbe1ea" stop-opacity="0.46"/></linearGradient></defs><path d="M-4.4 7.5 C-6.0 8.8 -7.4 13.4 -8.2 21 L-9.8 58 L9.8 58 L8.2 21 C7.4 13.4 6.0 8.8 4.4 7.5 L3.5 7.5 L3.5 13.2 Q0 14.1 -3.5 13.2 L-3.5 7.5 Z" fill="url(#hx-sc-rm)" stroke="#a8b0bc" stroke-width="0.4"/><path d="M-4.0 8.4 C-5.4 9.6 -6.6 14 -7.3 21.4 L-8.7 58 L8.7 58 L7.3 21.4 C6.6 14 5.4 9.6 4.0 8.4 L3.5 8.4 L3.5 13.2 Q0 14.1 -3.5 13.2 L-3.5 8.4 Z" fill="url(#hx-sc-ob)"/><path d="M-3.4 5.6 L3.4 5.6 L3.4 13.2 Q0 14.1 -3.4 13.2 Z" fill="url(#hx-sc-cr)" stroke="#cbd5e1" stroke-width="0.32"/><path d="M-3.2 7.0 L2.0 5.8 L3.2 5.8 L-3.2 10.6 Z" fill="url(#hx-sb-gl)"/><path d="M-4.4 4.8 L-3.4 4.8 L-3.4 13.5 L-4.4 13.1 Z" fill="#141820"/><path d="M3.4 4.8 L4.4 4.8 L4.4 13.1 L3.4 13.5 Z" fill="#141820"/><path d="M-6.2 15.5 C-1.2 18 3.4 23.5 7.4 31 L7.2 26.5 C3.4 19.5 -1 15 -5.4 13.6 Z" fill="#ffffff" opacity="0.16"/><g transform="translate(-5.2, 22)"><rect x="0" y="0" width="4.6" height="6.2" rx="1" fill="#f59e0b"/><rect x="5.8" y="0" width="4.6" height="6.2" rx="1" fill="#3b82f6"/><rect x="0" y="7.6" width="4.6" height="6.2" rx="1" fill="#ec4899"/><rect x="5.8" y="7.6" width="4.6" height="6.2" rx="1" fill="#38bdf8"/><rect x="0" y="15.2" width="4.6" height="6.2" rx="1" fill="#fb923c"/><rect x="5.8" y="15.2" width="4.6" height="6.2" rx="1" fill="#a855f7"/></g></svg></button>
+    </div>
+    <div class="tool-sep"></div>
+    <button data-tool="hand" class="tool-btn" title="Read-only/Hand"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.2v12.6"/><path d="M12 6.2C9.6 4.5 6.2 4.2 3.8 5.4v12.6c2.4-1.1 5.8-.8 8.2.8"/><path d="M12 6.2c2.4-1.7 5.8-2 8.2-.8v12.6c-2.4-1.1-5.8-.8-8.2.8"/></svg></button>
+    <button id="btn-layers" class="tool-btn" title="Layers"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 3 21 8 12 13 3 8 12 3"/><polyline points="3 13 12 18 21 13"/><polyline points="3 18 12 23 21 18"/></svg></button>
+    <button id="btn-add" class="tool-btn" title="Add page / Insert"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.2"/><path d="M12 8v8M8 12h8"/></svg></button>
+    <button id="btn-copy-md" class="tool-btn" title="Copy text" style="display:none"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+    <button id="btn-split-md" class="tool-btn" title="Split page" style="display:none"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3.5" width="16" height="7" rx="1.6"/><rect x="4" y="13.5" width="16" height="7" rx="1.6"/></svg></button>
+  </div></div>
+  <div id="tool-pop" hidden></div>
+  <div id="layer-panel" hidden></div>
+  <div id="expand-overlay" hidden></div>
+  <div id="mdsel-bar" hidden>
+    <button id="mdsel-plain" title="Copy text"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h9"/></svg></button>
+    <button id="mdsel-src" title="Copy with source"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></svg></button>
+    <button id="mdsel-send" title="Send to Section B"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg></button>
+    <button id="mdsel-close" title="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  </div>
+  <div id="line-fan" hidden>
+    <svg id="lf-plate" viewBox="0 0 104 180" width="104" height="180"><defs><linearGradient id="lf-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e5e7eb"/><stop offset="1" stop-color="#e5e7eb"/></linearGradient><clipPath id="lf-clip"><path id="lf-clip-p" d=""/></clipPath></defs><path id="lf-plate-p" d=""/><g clip-path="url(#lf-clip)"><g class="lf-sg" data-style="double"><path class="lf-slice" d=""/><g class="lf-ic" transform="translate(39.6,31) scale(0.833)" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9h16M4 15h16"/></g></g><g class="lf-sg" data-style="dash"><path class="lf-slice" d=""/><g class="lf-ic" transform="translate(60.2,61.6) scale(0.833)" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 12h16" stroke-dasharray="4.5 3.5"/></g></g><g class="lf-sg" data-style="wavy"><path class="lf-slice" d=""/><g class="lf-ic" transform="translate(60.2,98.4) scale(0.833)" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 12q4.5-6 9 0t9 0"/></g></g><g class="lf-sg" data-style="discard"><path class="lf-slice" d=""/><g class="lf-ic" transform="translate(39.6,129) scale(0.833)" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></g></g></g></svg>
+    <svg id="lf-ring" viewBox="-100 -100 200 200" width="200" height="200" style="display:none"><circle cx="0" cy="0" r="92" fill="none" stroke="#1c1917" stroke-width="1.2" stroke-dasharray="5 6" opacity=".45"/><g id="lf-ticks" stroke="#1c1917" stroke-width="1.2" opacity=".55"></g></svg>
+    <svg id="lf-tri-svg" viewBox="-100 -100 200 200" width="200" height="200"><path id="lf-tri-p" d="" fill="#d6d3d1"/></svg>
+    <div id="lf-tri"></div>
+    <button class="lf-ok" id="lf-ok" title="Confirm line"><svg id="lf-ok-ic" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span id="lf-ok-tx"></span></button>
+  </div>
+  <div id="wheel-fan" hidden>
+    <svg id="wf-comp"></svg>
+    <div class="wf-disc"></div>
+    <svg id="wf-band"></svg>
+    <svg id="wf-edge"><defs><linearGradient id="wf-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e5e7eb"/><stop offset="1" stop-color="#e5e7eb"/></linearGradient><linearGradient id="wf-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#ffffff"/></linearGradient></defs><path id="wf-edge-p" fill="none" stroke="url(#wf-grad)" stroke-width="1.2"/><path id="wf-edge-t" fill="none" stroke="none"/></svg>
+    <svg id="wf-arc"><path id="wf-arc-track" fill="none" stroke="#d6d3d1" stroke-width="4" stroke-linecap="round"/><circle id="wf-arc-handle" r="9" fill="#1c1917" stroke="#fff" stroke-width="2.5"/></svg>
+    <div id="wf-badge"><svg id="wf-badge-morph" viewBox="-32 -32 64 64" width="54" height="54" style="display:none"></svg><div id="wf-badge-dot"></div><div id="wf-badge-eraser"></div><svg id="wf-badge-ink" viewBox="0 0 46 30" width="46" height="30" style="display:none"><path id="wf-badge-ink-p" d=""/></svg><div id="wf-badge-l1"></div><div id="wf-badge-l2"></div></div>
+  </div>
+  <div id="vocab-bar" hidden>
+    <div id="vocab-text-row"><span id="vocab-text"></span><button id="vocab-edit" title="Edit text"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg></button><button id="vocab-close" title="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div id="vocab-chips"></div>
+    <div id="vocab-gloss" hidden></div>
+    <div id="vocab-actions"><span class="vocab-hint dev-hint">Tap words to mark · Vocabulary adds the marked</span><span style="flex:1"></span><button id="vocab-open">Vocabulary</button></div>
+  </div>
+  <div id="mdsplit-bar" hidden>
+    <button id="mdsplit-ok" title="Split after this line"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+    <button id="mdsplit-cancel" title="Cancel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  </div>
+  <div id="doc-main">
+  <div id="blank-note" hidden><span id="blank-note-hit">Write something.</span></div>
+  <div id="doc-win">
+    <div class="win-head" id="doc-win-head">
+      <span id="doc-win-title"></span>
+      <span class="win-btns">
+        <button class="icon-btn" id="dw-max" title="Fill the workspace"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H3v5"/><path d="M16 3h5v5"/><path d="M8 21H3v-5"/><path d="M16 21h5v-5"/></svg></button>
+        <button class="icon-btn" id="dw-close" title="Close document"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+      </span>
+    </div>
+  </div>
+  <div id="dw-drag-tag" hidden></div>
+    <div id="stage-wrap">
+    <div id="stage"></div>
+    <div id="zoom-badge" title="Long press to lock view"><svg id="zb-ring" viewBox="0 0 50 50"><circle cx="25" cy="25" r="23" pathLength="100" fill="none" stroke="#3e7bfa" stroke-width="2.6" stroke-dasharray="0 100" transform="rotate(-90 25 25)"/></svg><span id="zb-pct">100%</span></div>
+    <div id="page-badge" title="Page settings"><span id="zb-page">1/1</span></div>
+    <div id="rail" class="rail right">
+      <div class="rail-tab meta" id="rail-meta" title="Head tab — tap: fold/unfold · switch icon: swap side · long-press: switch side"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m11.5 7.5-4.5 4.5 4.5 4.5"/><path d="m17.5 7.5-4.5 4.5 4.5 4.5"/></svg></div>
+      <div id="rail-body"></div>
+    </div>
+  </div>
+  <div id="html-view" hidden><iframe id="html-frame" sandbox="allow-scripts allow-modals allow-popups" title="Tool page"></iframe></div>
+  <div id="table-view" hidden>
+    <div id="table-bar">
+      <span class="tb-title">Table</span>
+      <button class="ghost-btn" id="tbl-add-row">+ Row</button>
+      <button class="ghost-btn" id="tbl-add-col">+ Column</button>
+      <button class="ghost-btn" id="tbl-del-row">− Row</button>
+      <button class="ghost-btn" id="tbl-del-col">− Column</button>
+    </div>
+    <div id="table-scroll"></div>
+  </div>
+  <div id="audio-view" hidden>
+    <div class="au-card">
+      <div class="au-disc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>
+      <div class="au-title" id="au-title">Audio</div>
+      <div class="au-seek" id="au-seek"><div class="au-fill" id="au-fill"></div></div>
+      <div class="au-times"><span id="au-cur">0:00</span><span id="au-dur">0:00</span></div>
+      <div class="au-ctrls">
+        <button class="au-btn" id="au-back" title="Back 15s"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2.2v14H6zM20 5.5v13L10 12z"/></svg></button>
+        <button class="au-btn main" id="au-play" title="Play / pause"></button>
+        <button class="au-btn" id="au-fwd" title="Forward 15s"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M15.8 5H18v14h-2.2zM4 5.5v13L14 12z"/></svg></button>
+      </div>
+    </div>
+    <audio id="au-el" preload="metadata"></audio>
+  </div>
+  <div id="code-view" hidden>
+    <div class="cv-head">
+      <span class="cv-lang" id="cv-lang">Code</span>
+      <span class="cv-meta" id="cv-meta"></span>
+    </div>
+    <div class="cv-scroll" id="cv-scroll">
+      <div class="cv-wrap">
+        <pre class="cv-gutter" id="cv-gutter" aria-hidden="true"></pre>
+        <pre class="cv-pre"><code class="hljs" id="cv-code"></code></pre>
+      </div>
+    </div>
+  </div>
+  <div id="browser-view" hidden>
+    <div id="browser-bar">
+      <button id="bw-back" class="icon-btn" title="Back"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 6-6 6 6 6"/></svg></button>
+      <button id="bw-fwd" class="icon-btn" title="Forward"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9.5 6 6 6-6 6"/></svg></button>
+      <button id="bw-reload" class="icon-btn" title="Reload"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button>
+      <input id="bw-url" type="text" placeholder="Search or enter a URL" autocomplete="off" spellcheck="false">
+      <button id="bw-shell" class="icon-btn on" title="B Bilibili shell toggle"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="12" rx="3"/><path d="M8 4l2.5 3M16 4l-2.5 3"/><path d="M9.5 12v2.5M14.5 12v2.5"/></svg></button>
+      <button id="bw-ua" class="icon-btn" title="Switch shell (Phone / Desktop)"><svg id="bw-ua-phone" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg><svg id="bw-ua-pc" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:none"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M9 20h6"/><path d="M12 16v4"/></svg></button>
+      <button id="bw-split-swap" class="icon-btn" title="Move pane to other side" hidden><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg></button>
+      <button id="bw-split-close" class="icon-btn" title="Close split pane" hidden><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+      <button id="bw-menu" class="icon-btn" title="Page actions"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
+    </div>
+    <div id="browser-rect"></div>
+  </div>
+  <div id="bili-view" hidden>
+    <div id="bili-bar">
+      <button id="bili-back" class="icon-btn" title="Back"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 6-6 6 6 6"/></svg></button>
+      <b id="bili-bar-title" data-zh="Bilibili 外壳">Bilibili Shell</b>
+      <button id="bili-openweb" class="ghost-btn" data-zh="用浏览器打开">Open in browser</button>
+    </div>
+    <div id="bili-body">
+      <div id="bili-home" hidden>
+        <div class="bili-home-box">
+          <div class="bili-home-title">Bilibili</div>
+          <div class="bili-home-row"><input id="bili-input" type="text" placeholder="Paste a link or BV id"><button id="bili-go" class="primary-btn" data-zh="打开">Open</button></div>
+          <p class="bili-home-hint dev-hint">Open in built-in player · Parts & UP spaces</p>
+        </div>
+
+      <div id="bili-hist-wrap" hidden>
+        <div class="bili-hist-head"><span class="bili-sec" data-zh="最近打开">Recently opened</span><button id="bili-hist-clear" class="icon-btn" title="Clear history"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button></div>
+        <div id="bili-hist"></div>
+      </div>
+      </div>
+      <div id="bili-watch" hidden>
+        <video id="bili-video" controls playsinline preload="metadata"></video>
+        <div class="bili-info">
+          <div id="bili-title"></div>
+          <button id="bili-up"></button>
+          <div id="bili-meta"></div>
+          <button id="bili-copylink" class="ghost-btn" data-zh="复制当前时间链接">Copy link at current time</button>
+          <div id="bili-desc"></div>
+          <div id="bili-parts-wrap"><div class="bili-sec" data-zh="分P">Parts</div><div id="bili-parts"></div></div>
+          <div id="bili-msg"></div>
+        </div>
+      </div>      <div id="bili-space" hidden>
+        <div id="bili-space-head"></div>
+        <div id="bili-list"></div>
+        <div class="bili-more-row"><button id="bili-more" class="ghost-btn" hidden data-zh="加载更多">Load more</button></div>
+        <div id="bili-space-msg"></div>
+      </div>
+    </div>
+  </div>
+  <div id="home-view" hidden><div id="home-head"><b id="home-title"></b><span id="home-count"></span><div class="home-head-sp"></div><div id="home-batchbar" class="hx-tb-pill" hidden><span id="home-batch-count">0</span><button id="home-batch-move" class="hx-flat-btn" title="Move"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.2A2.2 2.2 0 0 1 5.7 5h4l1.9 2.2h6.7a2.2 2.2 0 0 1 2.2 2.2v7.9a2.2 2.2 0 0 1-2.2 2.2H5.7a2.2 2.2 0 0 1-2.2-2.2Z"/><path d="M11 13.5h5.5m-2.3-2.3 2.3 2.3-2.3 2.3"/></svg></button><div class="sd-host" id="home-batch-del-host"><div class="sd-track"></div><button id="home-batch-del" class="hx-flat-btn danger" title="Slide right to delete"><svg class="sd-ring" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" pathLength="100" fill="none" stroke="#ef4444" stroke-width="2.6" stroke-dasharray="0 100" transform="rotate(-90 20 20)"/></svg><svg class="sd-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 6.8h17"/><path d="M8.5 6.8V5a1.5 1.5 0 0 1 1.5-1.5h4A1.5 1.5 0 0 1 15.5 5v1.8"/><path d="M5.6 6.8l1.1 12.1a2 2 0 0 0 2 1.8h6.6a2 2 0 0 0 2-1.8l1.1-12.1"/><path d="M9.8 11v5.5M14.2 11v5.5"/></svg></button></div><button id="home-batch-done" class="hx-flat-btn" title="Done"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div><button id="home-new-btn" class="hx-primary-pill" title="New file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span>New</span></button></div><div id="home-grid"></div><div id="home-empty" class="empty-hint dev-hint" hidden>No files in this folder yet</div></div>
+  <div id="second-resizer" class="split-resizer" hidden><span class="pill-pct"></span></div>
+  <aside id="second-panel" hidden>
+    <div class="second-head">
+      <b id="second-title" data-zh="分屏">Split</b>
+      <span class="ai-head-btns">
+        <button id="second-mode" class="pane-frac-btn" title="Cycle 1/3 · 1/2 · Float">1/3</button>
+        <button id="second-flip" class="icon-btn" title="Swap with main"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 16V4"/><path d="m3 8 4-4 4 4"/><path d="M17 8v12"/><path d="m13 16 4 4 4-4"/></svg></button>
+        <button id="second-swap" class="icon-btn" title="Move pane to other side"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg></button>
+        <button id="second-close" class="icon-btn" title="Close split pane"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+      </span>
+    </div>
+    <div id="second-body"></div>
+    <div id="second-tools" hidden>
+      <button class="st-btn" id="st-prev" title="Previous page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m14 6-6 6 6 6"/></svg></button>
+      <span id="st-ind">1 / 1</span>
+      <button class="st-btn" id="st-next" title="Next page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m10 6 6 6-6 6"/></svg></button>
+    </div>
+  </aside>
+  <aside id="third-panel" hidden>
+    <div class="second-head">
+      <b id="third-title">Plugin</b>
+      <span class="ai-head-btns">
+        <button id="third-mode" class="pane-frac-btn" title="Cycle 1/3 · 1/2 · Float">1/3</button>
+        <button id="third-swap" class="icon-btn" title="Move pane to other side"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg></button>
+        <button id="third-close" class="icon-btn" title="Close split pane"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+      </span>
+    </div>
+    <div id="third-body"></div>
+  </aside>
+  <div id="ai-resizer" class="split-resizer" hidden><span class="pill-pct"></span></div>
+  <aside id="ai-panel" hidden>
+  <div class="ai-head">
+    <img class="h-ic" src="img/helix-h.png" alt="Helix">
+    <span class="ai-head-btns">
+      <button id="ai-mode" class="pane-frac-btn" title="Cycle 1/3 · 1/2 · Float">1/3</button>
+      <button id="ai-strong" class="icon-btn" title="Strong context"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3.5"/><path d="M8 8.2h8"/><path d="M12 8.2V16"/><g class="ai-strong-check"><circle cx="17.6" cy="17.6" r="4.6" fill="currentColor" stroke="#fff" stroke-width="1.4"/><path d="m15.8 17.6 1.3 1.3 2.3-2.6" stroke="#fff" stroke-width="1.6"/></g></svg></button>
+      <button id="ai-agent" class="icon-btn" title="Agent: AI can read documents and propose edits"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 9 3 3-3 3"/><path d="M12.5 15H17"/></svg></button>
+      <button id="ai-swap" class="icon-btn" title="Swap pane side"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg></button>
+      <button id="ai-clear" class="icon-btn" title="Clear Q&A for this doc"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></button>
+      <button id="ai-close" class="icon-btn" title="Close panel"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </span>
+  </div>
+  <div id="ai-list"></div>
+  <button id="ai-toc-btn" title="Outline" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h12M4 17h8"/></svg></button>
+  <div id="ai-toc-pop" hidden></div>
+  <div id="ai-composer-wrap">
+    <button id="ai-scroll-down" title="Scroll to bottom" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="m6 13 6 6 6-6"/></svg></button>
+    <div id="ai-quote" hidden><span id="ai-quote-text"></span><button id="ai-quote-x" class="icon-btn" title="Remove quote"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+    <div id="ai-attach-row" hidden></div>
+    <div class="ai-input-row">
+      <button id="ai-attach" class="icon-btn" title="Send file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:19px;height:19px;display:block"><path d="M12 5v14M5 12h14"/></svg></button>
+      <textarea id="ai-input" rows="1" placeholder="Ask about this page…"></textarea>
+      <button id="ai-ctx-ring" title="Context usage" type="button"><svg viewBox="0 0 24 24"><circle class="acr-bg" cx="12" cy="12" r="8.5" fill="none" stroke-width="2.4"/><circle class="acr-fg" cx="12" cy="12" r="8.5" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="53.41" stroke-dashoffset="48" transform="rotate(-90 12 12)"/></svg></button>
+      <button id="ai-send" class="primary-btn" title="Send"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></button>
+    </div>
+    <div id="ai-note" class="dev-hint"></div>
+  </div>
+  </aside>
+  <div id="split-snap-dot" hidden></div>
+  </div>
+</div>
+
+<!-- ============ Page overview ============ -->
+<div id="thumb-overlay" hidden>
+  <div id="thumb-sheet">
+  <div id="thumb-head">
+    <span>Pages</span>
+    <button id="thumb-export" class="text-btn" title="Export PDF"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19v-7"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/></svg></button>
+    <button id="thumb-cover" class="text-btn" title="Set cover"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.2"/><circle cx="8.8" cy="9.2" r="1.6"/><path d="m4.2 18.5 4.8-5 2.8 2.8 3.2-3.6 4.8 5.8"/></svg></button>
+    <button id="thumb-editmd" class="text-btn" hidden>Edit MD</button>
+    <button id="thumb-close" class="text-btn"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  </div>
+  <div id="thumb-grid"></div>
+  </div>
+</div>
+
+<!-- ============ 通用弹窗 ============ -->
+<div id="modal-mask" hidden>
+  <div id="modal-box">
+    <button id="modal-close" class="icon-btn" title="Close"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    <div id="modal-title"></div>
+    <div id="modal-body"></div>
+    <div id="modal-actions"></div>
+  </div>
+</div>
+
+<!-- ============ Lasso bar ============ -->
+<div id="lasso-bar" hidden>
+  <span id="lasso-ink-group">
+  <button id="lasso-move-hint" class="text-btn" disabled>Drag selection to move</button>
+  <button id="lasso-copy" class="text-btn"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>Copy selected</button>
+  <button id="lasso-color" class="text-btn"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.2 0 2-.9 2-2 0-.6-.3-1-.6-1.4-.4-.5-.6-.9-.6-1.4 0-1 .8-1.7 1.9-1.7H17a4.5 4.5 0 0 0 4.5-4.5C21.3 6.2 17 3 12 3z"/><circle cx="7.6" cy="10.2" r="1.05" fill="currentColor" stroke="none"/><circle cx="10.8" cy="7.2" r="1.05" fill="currentColor" stroke="none"/><circle cx="14.8" cy="8.6" r="1.05" fill="currentColor" stroke="none"/></svg>Color</button>
+  <button id="lasso-shot" class="text-btn"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-2.5h6L17 8h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.4"/></svg>Screenshot</button>
+  <button id="lasso-delete" class="text-btn danger"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>Delete selected</button>
+  </span>
+  <span id="lasso-circle-group" hidden>
+  <button id="circle-text" class="text-btn" title="Recognized text: preview and copy"><span class="circle-t">T</span></button>
+  <button id="circle-ask" class="text-btn" title="Ask AI about this"><img class="circle-h" src="img/helix-h.png" alt="AI"></button>
+  <button id="circle-layer" class="text-btn" title="Layer"><span id="circle-layer-name">File</span><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 21 7.4 12 11.3 3 7.4Z"/><path d="M3.5 11.9 12 15.8 20.5 11.9"/><path d="M3.5 16.6 12 20.5 20.5 16.6"/></svg></button>
+  <button id="circle-close" class="text-btn"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>Deselect</button>
+  </span>
+</div>
+<div id="circle-preview" hidden>
+  <div class="cp-head"><b id="circle-preview-title">Recognized text</b><span>
+    <button id="circle-copy" class="text-btn">Copy</button>
+    <button id="circle-preview-x" class="icon-btn" title="Close"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  </span></div>
+  <div id="circle-preview-body"></div>
+</div>
+
+<!-- ============ Block bar ============ -->
+<div id="graph-panel" hidden>
+  <div class="gp-eq" id="gp-eq"></div>
+  <div id="gp-params"></div>
+  <div class="gp-row" style="margin-top:6px;justify-content:flex-end">
+    <button id="gp-home" class="gp-btn gp-icon-btn" title="Standard view (reset origin)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.2 12 3l9 8.2"/><path d="M5.5 9.8V21h13V9.8"/></svg></button>
+    <button id="gp-edit" class="gp-btn gp-icon-btn" title="Edit function / Equation"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M6 15c2.5-6.5 5-9 7.5-6.5S17 15 20 8"/></svg></button>
+  </div>
+</div>
+<div id="float-shield" hidden></div>
+<div id="sector-fan" hidden>
+  <svg id="sfan-plate" viewBox="-122 -122 244 244" width="244" height="244"><defs><linearGradient id="sfan-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fddeef"/><stop offset=".25" stop-color="#fef6d3"/><stop offset=".5" stop-color="#c8f6e4"/><stop offset=".75" stop-color="#d6e9fe"/><stop offset="1" stop-color="#e9e3fd"/></linearGradient><linearGradient id="sfan-face" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#f7f5f1"/></linearGradient><filter id="sf-soft" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="1" stdDeviation="1.6" flood-color="#1c1917" flood-opacity="0.18"/></filter></defs><circle id="sfan-comp" cx="0" cy="0" r="10" fill="url(#sfan-face)" stroke="url(#sfan-grad)" stroke-width="2.6"/><circle id="sfan-comp-t" cx="0" cy="0" r="7" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="0.9"/><g id="sfan-comp-tracks"></g><path id="sfan-plate-p" fill="url(#sfan-face)" stroke="url(#sfan-grad)" stroke-width="2.6"/><path id="sfan-plate-t" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="0.9"/><g id="sfan-band"></g><g id="sfan-seps"></g><g id="sfan-arcg"></g></svg>
+  <div id="sfan-center" hidden></div>
+</div>
+<div id="arc-fan" hidden></div>
+<div id="mark-hint" class="dev-hint" hidden>Mark mode: tap any control to capture it. Tap the mark button again to exit.</div>
+<div id="mark-hl" hidden></div>
+<div id="mark-panel" hidden></div>
+<div id="rgbfan" hidden>
+  <div id="rgbfan-anchor">
+    <svg id="rgbfan-svg" width="288" height="288" viewBox="-144 -144 288 288"><defs><linearGradient id="rgbfan-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fddeef"/><stop offset=".25" stop-color="#fef6d3"/><stop offset=".5" stop-color="#c8f6e4"/><stop offset=".75" stop-color="#d6e9fe"/><stop offset="1" stop-color="#e9e3fd"/></linearGradient></defs><g id="rgbfan-rings"></g></svg>
+    <div id="rgbfan-badge"></div>
+  </div>
+</div>
+<div id="eye-overlay" hidden></div>
+<div id="eye-crosshair" hidden>
+  <div id="eye-ch-ring"></div>
+  <div id="eye-ch-h"></div>
+  <div id="eye-ch-v"></div>
+  <div id="eye-ch-hex">#000000</div>
+</div>
+<div id="block-bar" hidden>
+  <button id="block-edit" class="text-btn" hidden><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>Edit formula</button>
+  <button id="block-ungroup" class="text-btn" hidden><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7.5" height="7.5" rx="1.8"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.8"/><path d="M15.5 4.5H19.5V8.5"/><path d="M4.5 15.5V19.5H8.5"/></svg>Ungroup</button>
+  <button id="block-copy" class="text-btn"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>Copy</button>
+  <button id="block-delete" class="text-btn danger"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>Delete</button>
+  <button id="block-done" class="text-btn"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Done</button>
+</div>
+
+<input type="file" id="img-input" accept="image/*,.svg" hidden>
+<input type="file" id="cover-input" accept="image/*" hidden>
+<input type="file" id="md-input" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden>
+<input type="file" id="pdf-input" accept="application/pdf" hidden>
+<input type="file" id="pptx-input" accept=".pptx" hidden>
+<input type="file" id="doc-input" accept=".doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
+<input type="file" id="ai-file-input" accept=".pdf,.md,.markdown,.txt,.csv,image/*" hidden>
+<input type="file" id="imp-input" accept=".pdf,.pptx,.doc,.docx,.md,.markdown,.txt,.csv,.tsv,.xlsx,.html,.htm,.svg,.py,.c,.h,.cpp,.hpp,.cc,.cxx,image/*" multiple hidden>
+<input type="file" id="tbl-input" accept=".csv,.tsv,.xlsx" multiple hidden>
+<input type="file" id="hx-scan-input" hidden>
+
+<script src="vendor/katex/katex.min.js"></script>
+<script src="vendor/highlight/highlight.min.js"></script>
+<script src="store.js"></script>
+<script src="clipper.js"></script>
+<script src="ink-core.js"></script>
+<script src="ink.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

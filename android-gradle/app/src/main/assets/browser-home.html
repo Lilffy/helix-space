@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Browser</title>
+<style>
+  :root{--bg:#f8f8f8;--card:#ffffff;--track:#efeff2;--ink:#1c1917;--muted:#78716c;--line:rgba(28,25,23,.08);--spec:linear-gradient(135deg,#fddeef,#fef6d3,#c8f6e4,#d6e9fe,#e9e3fd)}
+  html[data-skin="terminus"]{--bg:#151926;--card:#1c2235;--track:#0c0f17;--ink:#eef2fc;--muted:#7f8aa6;--line:rgba(220,230,255,.10);--spec:linear-gradient(135deg,#6f86e8,#b07ce8,#e689a6,#e8be82,#72c7c2)}
+  body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink);padding:28px 22px 40px}
+  .over{font-size:11px;letter-spacing:.34em;color:var(--muted);margin-bottom:8px}
+  h1{font-size:22px;margin:0 0 6px;font-weight:600}
+  p.hint{color:var(--muted);font-size:12.5px;margin:0 0 24px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;max-width:760px}
+  a.tile{position:relative;display:flex;align-items:center;gap:10px;padding:13px 14px;border:1px solid var(--line);border-radius:14px;color:var(--ink);text-decoration:none;font-size:14px;font-weight:500;background:var(--card);text-align:left;font-family:inherit;cursor:pointer;width:100%;box-sizing:border-box;box-shadow:0 1.5px 5px rgba(28,25,23,.05)}
+  a.tile:active,button.tile:active{transform:scale(.98)}
+  button.tile{position:relative;display:flex;align-items:center;gap:10px;padding:13px 14px;border:1px dashed var(--line);border-radius:14px;color:var(--muted);font-size:14px;background:transparent;cursor:pointer;width:100%;box-sizing:border-box;font-family:inherit}
+  .dot{width:30px;height:30px;border-radius:10px;background:var(--track);color:var(--ink);display:flex;align-items:center;justify-content:center;font-size:13.5px;font-weight:700;flex:none;box-shadow:inset 0 0 0 0.7px var(--line)}
+  .dot.add{background:var(--track);color:var(--muted);font-size:18px}
+  .del{position:absolute;top:-7px;right:-7px;width:20px;height:20px;border-radius:50%;background:#dc2626;color:#fff;font-size:13px;line-height:20px;text-align:center;display:none;z-index:2}
+  body.editing .del{display:block}
+  .bar{display:flex;align-items:center;gap:10px;max-width:760px;margin-bottom:12px}
+  .bar .sp{flex:1}
+  .bar button{border:none;background:var(--card);border-radius:999px;padding:6px 15px;font-size:12.5px;font-weight:600;color:var(--ink);cursor:pointer;font-family:inherit;box-shadow:0 1.5px 5px rgba(28,25,23,.11),0 0 0 0.5px rgba(28,25,23,.05),0 0 0 3.5px var(--track)}
+  #addform{max-width:760px;border:none;border-radius:16px;padding:14px;margin-top:14px;background:var(--card);box-shadow:0 2px 10px rgba(28,25,23,.08);display:none}
+  #addform input{display:block;width:100%;box-sizing:border-box;border:none;border-radius:999px;padding:10px 14px;font-size:14px;margin-bottom:10px;font-family:inherit;background:var(--track);color:var(--ink);outline:none}
+  #addform .row{display:flex;gap:12px}
+  #addform .row button{flex:1;padding:9px;border-radius:999px;font-size:13.5px;font-weight:600;cursor:pointer;font-family:inherit;border:none}
+  #add-ok{background:var(--card);color:var(--ink);box-shadow:0 1.5px 5px rgba(28,25,23,.11),0 0 0 0.5px rgba(28,25,23,.05),0 0 0 3.5px var(--track)}
+  #add-cancel{background:var(--track);color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="over">HELIX SPACE</div>
+<h1 id="home-title">Browser</h1>
+<p class="hint" id="home-hint">Use the button at the bottom right to screenshot, save the text, or ask AI</p>
+<div class="bar"><span style="font-size:13px;color:var(--muted)" id="bar-label">常用网址</span><span class="sp"></span><button id="edit-btn" type="button">编辑</button></div>
+<div class="grid" id="grid"></div>
+<div id="addform">
+  <input id="add-name" type="text" placeholder="名称，如：学校教务">
+  <input id="add-url" type="text" placeholder="网址，如：jw.example.edu.cn" autocapitalize="off" spellcheck="false">
+  <div class="row"><button id="add-cancel" type="button">取消</button><button id="add-ok" type="button">添加</button></div>
+</div>
+<script>
+try { if (localStorage.getItem('notes.skin') === 'terminus') document.documentElement.dataset.skin = 'terminus'; } catch (e) {}
+var LANG = 'en';
+try { LANG = localStorage.getItem('notes.lang') || 'en'; } catch (e) {}
+var STR = LANG === 'zh'
+  ? { title: '浏览器', hint: '用右下角的按钮截图、保存正文或问 AI', bar: '常用网址', edit: '编辑', done: '完成', add: '添加网址', namePh: '名称，如：学校教务', urlPh: '网址，如：jw.example.edu.cn', cancel: '取消', ok: '添加' }
+  : { title: 'Browser', hint: 'Use the button at the bottom right to screenshot, save the text, or ask AI', bar: 'Frequent sites', edit: 'Edit', done: 'Done', add: 'Add site', namePh: 'Name, e.g. School portal', urlPh: 'URL, e.g. jw.example.edu.cn', cancel: 'Cancel', ok: 'Add' };
+document.getElementById('home-title').textContent = STR.title;
+document.getElementById('home-hint').textContent = STR.hint;
+document.getElementById('bar-label').textContent = STR.bar;
+document.getElementById('edit-btn').textContent = STR.edit;
+document.getElementById('add-name').placeholder = STR.namePh;
+document.getElementById('add-url').placeholder = STR.urlPh;
+document.getElementById('add-cancel').textContent = STR.cancel;
+document.getElementById('add-ok').textContent = STR.ok;
+var DEFAULTS = [
+  { name: 'Bilibili', url: 'https://www.bilibili.com', mark: 'B' },
+  { name: 'X', url: 'https://x.com', mark: 'X' },
+  { name: 'YouTube', url: 'https://www.youtube.com', mark: 'Y' },
+  { name: 'DeepSeek 控制台', url: 'https://platform.deepseek.com', mark: 'D' },
+  { name: '超星学习通', url: 'https://i.chaoxing.com', mark: '超' }
+];
+var KEY = 'helix.homeSites.v1';
+function loadCustom() {
+  try { var v = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; }
+}
+function saveCustom(list) { try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (e) {} }
+function render() {
+  var grid = document.getElementById('grid');
+  grid.innerHTML = '';
+  DEFAULTS.concat(loadCustom()).forEach(function (s, i) {
+    var a = document.createElement('a');
+    a.className = 'tile'; a.href = s.url;
+    var mark = s.mark || (s.name || '?').trim().charAt(0).toUpperCase();
+    a.innerHTML = '<span class="dot"></span><span class="nm"></span>';
+    a.querySelector('.dot').textContent = mark;
+    a.querySelector('.nm').textContent = s.name;
+    if (i >= DEFAULTS.length) {
+      var del = document.createElement('span');
+      del.className = 'del'; del.innerHTML = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" style="display:block;margin:4px auto"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+      del.addEventListener('click', function (ev) {
+        ev.preventDefault(); ev.stopPropagation();
+        var list = loadCustom(); list.splice(i - DEFAULTS.length, 1); saveCustom(list); render();
+      });
+      a.appendChild(del);
+      a.addEventListener('click', function (ev) { if (document.body.classList.contains('editing')) ev.preventDefault(); });
+    }
+    grid.appendChild(a);
+  });
+  var add = document.createElement('button');
+  add.type = 'button'; add.className = 'tile';
+  add.innerHTML = '<span class="dot add"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span><span></span>';
+  add.querySelector('span:last-child').textContent = STR.add;
+  add.addEventListener('click', function () {
+    document.getElementById('addform').style.display = 'block';
+    document.getElementById('add-name').focus();
+  });
+  grid.appendChild(add);
+}
+document.getElementById('edit-btn').addEventListener('click', function () {
+  var on = document.body.classList.toggle('editing');
+  this.textContent = on ? STR.done : STR.edit;
+});
+document.getElementById('add-cancel').addEventListener('click', function () {
+  document.getElementById('addform').style.display = 'none';
+});
+document.getElementById('add-ok').addEventListener('click', function () {
+  var name = document.getElementById('add-name').value.trim();
+  var url = document.getElementById('add-url').value.trim();
+  if (!name || !url) return;
+  if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+  var list = loadCustom(); list.push({ name: name, url: url }); saveCustom(list);
+  document.getElementById('add-name').value = '';
+  document.getElementById('add-url').value = '';
+  document.getElementById('addform').style.display = 'none';
+  render();
+});
+render();
+</script>
+</body>
+</html>
