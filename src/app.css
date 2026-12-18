@@ -3147,7 +3147,10 @@ html [data-plug="telepic"] .tp-state { color: #a1a1aa; }
 }
 .doc-card.hx-card .dc-baffle.sliding .dc-abtn:not(.del),
 .doc-card.hx-card .dc-baffle.sliding .dc-dots {
-  opacity: 0; pointer-events: none;
+  animation: none !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
 }
 .doc-card.hx-card .dc-ren {
   display: none; align-items: center; gap: 5px; width: 100%;

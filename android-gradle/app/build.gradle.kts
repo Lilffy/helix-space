@@ -10,8 +10,8 @@ android {
         applicationId = "com.wind.notes"
         minSdk = 26
         targetSdk = 35
-        versionCode = 460
-        versionName = "1.8.243"
+        versionCode = 461
+        versionName = "1.8.244"
         ndk {
             abiFilters += listOf("arm64-v8a")
         }
