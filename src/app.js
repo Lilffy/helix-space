@@ -1,7 +1,7 @@
 'use strict';
 /* UI 装配：文件库 + 文档视图 + 弹窗。引擎在 ink.js，存储在 store.js。 */
 const $ = id => document.getElementById(id);
-const APP_VER = '1.8.244';
+const APP_VER = '1.8.245';
 /* 错误日志：同步错误与未处理 Promise 拒绝都记下来，供诊断弹窗回传（v0.7.2 诊断版） */
 function pushErr(kind, msg, stack) {
   try {
@@ -689,7 +689,7 @@ function sampleGridDiag(grid, key) {
       const ri = cards[i].getBoundingClientRect();
       if (Math.abs(ri.left - r0.left) < 4 && ri.top > r0.top + 4) { second = 'nextRowTop=' + Math.round(ri.top) + ' prevBottom=' + Math.round(r0.bottom); overlap = ri.top < r0.bottom - 4; break; }
     }
-    const data = { homeV: 'v18244-slidedel', t: Date.now(), cols: getComputedStyle(grid).gridTemplateColumns, rows: getComputedStyle(grid).gridAutoRows, card0: Math.round(r0.width) + 'x' + Math.round(r0.height), second, overlap };
+    const data = { homeV: 'v18245-baffle1to1', t: Date.now(), cols: getComputedStyle(grid).gridTemplateColumns, rows: getComputedStyle(grid).gridAutoRows, card0: Math.round(r0.width) + 'x' + Math.round(r0.height), second, overlap };
     localStorage.setItem(key, JSON.stringify(data));
     if (overlap) pushErr('selfcheck', 'Grid cards overlap (' + key + ')', 'card0=' + data.card0 + ' cols=' + data.cols + ' rows=' + data.rows + ' ' + second);
   } catch (e) {}
@@ -792,7 +792,7 @@ function renderDocs() {
       }
       const sub = sel => { const el = c0.querySelector(sel); if (!el) return '-'; const r = el.getBoundingClientRect(); return Math.round(r.width) + 'x' + Math.round(r.height); };
       const im = c0.querySelector('.dc-preview img');
-      const data = { homeV: 'v18244-slidedel', q: libQ ? 1 : 0, t: Date.now(), cols: getComputedStyle(grid).gridTemplateColumns, rows: getComputedStyle(grid).gridAutoRows, card0: Math.round(r0.width) + 'x' + Math.round(r0.height),
+      const data = { homeV: 'v18245-baffle1to1', q: libQ ? 1 : 0, t: Date.now(), cols: getComputedStyle(grid).gridTemplateColumns, rows: getComputedStyle(grid).gridAutoRows, card0: Math.round(r0.width) + 'x' + Math.round(r0.height),
         aspect: c0cs.aspectRatio, container: c0cs.containerType, main: sub('.dc-main'), prev: sub('.dc-preview'),
         img: im ? ('nw=' + im.naturalWidth + 'x' + im.naturalHeight) : 'noimg', second, overlap };
       localStorage.setItem('notes.libdiag', JSON.stringify(data));
@@ -13023,6 +13023,10 @@ function setNativeInk(on) {
 })();
 
 const CHANGELOG = [
+  { v: '1.8.245', d: '2026-12-18', t: '文件卡片挡板图标精修正圆与导出图标统一', items: [
+    '文件卡片底部挡板改为左右对称 6px 留边、5 个 24×24 正圆等距槽位，修复图标按压底圈与右滑删除手柄被挤成椭圆的问题。',
+    '卡片导出按钮统一复用设置页诊断分享同款图标（黑色）。'
+  ] },
   { v: '1.8.244', d: '2026-12-17', t: '修复卡片垃圾桶右滑删除时其余四个按钮未隐去的问题', items: [
     '修复展开滑出动画的 forwards 填充层级压住 opacity:0 的问题：按住红垃圾桶右滑时，其余 4 个图标（重命名 / 封面 / 导出 / 三点）立即彻底隐去，只留整条滑轨与红垃圾桶。'
   ] },
@@ -19669,7 +19673,7 @@ function buildHomeGrid(fid) {
   const CARD_IC_DEL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 6.8h17"/><path d="M8.5 6.8V5a1.5 1.5 0 0 1 1.5-1.5h4A1.5 1.5 0 0 1 15.5 5v1.8"/><path d="M5.6 6.8l1.1 12.1a2 2 0 0 0 2 1.8h6.6a2 2 0 0 0 2-1.8l1.1-12.1"/><path d="M9.8 11v5.5M14.2 11v5.5"/></svg>';
   const CARD_IC_REN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 5.2H6.8A2.6 2.6 0 0 0 4.2 7.8v9.4a2.6 2.6 0 0 0 2.6 2.6h9.4a2.6 2.6 0 0 0 2.6-2.6v-5.7"/><path d="M18.4 4.2a1.7 1.7 0 0 1 2.4 2.4L12.6 14.8l-3.2.8.8-3.2 8.2-8.2Z"/></svg>';
   const CARD_IC_COV = _hxDocIc('#191919', '#9ca3af', '<rect x="6.6" y="9.8" width="9.2" height="7.6" rx="1.6" stroke="#fff" stroke-width="1.35"/><circle cx="9.3" cy="12.2" r="1.0" fill="#fff"/><path d="M7.4 16.6l1.6-1.9q.45-.45.9 0l.8.8-1.2 1.2H7.4Z" fill="#fff"/><path d="M10.1 16.7l2.5-3.3q.45-.55.9 0l1.5 1.9v1.4h-4.9Z" fill="#fff"/>');
-  const CARD_IC_EXP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14.5V4.6"/><path d="m8.2 8.4 3.8-3.8 3.8 3.8"/><path d="M9.0 9.6H7.8A2.8 2.8 0 0 0 5.0 12.4v4.4a2.8 2.8 0 0 0 2.8 2.8h8.4a2.8 2.8 0 0 0 2.8-2.8v-4.4a2.8 2.8 0 0 0-2.8-2.8H15.0"/></svg>';
+  const CARD_IC_EXP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11"/><path d="m8 7 4-4 4 4"/><path d="M5 12v5.2A2.8 2.8 0 0 0 7.8 20h8.4a2.8 2.8 0 0 0 2.8-2.8V12"/></svg>';
   const CARD_IC_OK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 9.8 17.3 19.5 7.2"/></svg>';
   const CARD_IC_X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M6.5 6.5 17.5 17.5M17.5 6.5 6.5 17.5"/></svg>';
   const closeAllCardActs = except => {
@@ -19754,7 +19758,7 @@ function buildHomeGrid(fid) {
       delBtn.addEventListener('pointerdown', e => {
         e.stopPropagation(); e.preventDefault();
         spid = e.pointerId; sx = e.clientX; curD = 0; armed = false;
-        maxD = Math.max(40, baffle.clientWidth - 20 - delBtn.offsetWidth);
+        maxD = Math.max(40, baffle.clientWidth - 12 - delBtn.offsetWidth);
         baffle.classList.add('sliding');
         try { delBtn.setPointerCapture(spid); } catch (err) {}
       });

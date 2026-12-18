@@ -27,7 +27,7 @@ fi
 "$BT/aapt2" compile --dir "$SRC/res" -o "$OUT/res.zip"
 "$BT/aapt2" link -o "$OUT/unsigned.apk" -I "$AJAR" \
   --manifest "$SRC/AndroidManifest.xml" -A "$SRC/assets" -R "$OUT/res.zip" --java "$OUT/gen" \
-  --min-sdk-version 26 --target-sdk-version 35 --version-code 461 --version-name 1.8.244
+  --min-sdk-version 26 --target-sdk-version 35 --version-code 462 --version-name 1.8.245
 
 # 2) 编译 Java
 javac -encoding UTF-8 -cp "$AJAR" -d "$OUT/classes" $(find "$SRC/java" -name '*.java') $(find "$OUT/gen" -name '*.java')
