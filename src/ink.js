@@ -1127,7 +1127,7 @@ class InkEngine {
   }
   _commit(pageIdx, before, after, delta = false) {
     if (delta && before === after) return;
-    const entry = { page: pageIdx, pageId:this.pages[pageIdx].id, before, after, delta };
+    const entry = { page: pageIdx, pageId:this.pages[pageIdx].id, before, after, delta, ts: Date.now() };
     this.history.push(entry);
     this._histBytes = (this._histBytes || 0) + this._entryBytes(entry);
     this._trimHistory(this.history, '_histBytes');
@@ -1257,6 +1257,7 @@ class InkEngine {
     }
     const size = this._entryBytes(h);
     from.pop(); this[source] = Math.max(0, (this[source] || 0) - size);
+    if (redo) h.ts = Date.now(); else h.redoTs = Date.now();
     to.push(h); this[dest] = (this[dest] || 0) + size;
     this._trimHistory(to,dest);
     this._emitHistory(); this._save(h.page);

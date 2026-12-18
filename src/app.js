@@ -1,7 +1,7 @@
 'use strict';
 /* UI 装配：文件库 + 文档视图 + 弹窗。引擎在 ink.js，存储在 store.js。 */
 const $ = id => document.getElementById(id);
-const APP_VER = '1.8.245';
+const APP_VER = '1.8.246';
 /* 错误日志：同步错误与未处理 Promise 拒绝都记下来，供诊断弹窗回传（v0.7.2 诊断版） */
 function pushErr(kind, msg, stack) {
   try {
@@ -466,6 +466,8 @@ async function refreshLibrary() {
   }
   if (!$('view-library').hidden) { renderFolders(); renderDocs(); }
   if (window.TreePanel && TreePanel.open) { try { TreePanel.renderFolders(); } catch (e) {} }
+  if (state.homeActive) { try { buildHomeGrid(state.homeActive); } catch (e) {} }
+  try { renderTabs(); } catch (e) {}
 }
 /* ---------- 文件夹树（v1.8.66）：parentId 多层嵌套，深度上限 5 层 ----------
    parentId 缺失/null = 根级；指向不存在的文件夹也按根级处理（防丢显示）。
@@ -689,7 +691,7 @@ function sampleGridDiag(grid, key) {
       const ri = cards[i].getBoundingClientRect();
       if (Math.abs(ri.left - r0.left) < 4 && ri.top > r0.top + 4) { second = 'nextRowTop=' + Math.round(ri.top) + ' prevBottom=' + Math.round(r0.bottom); overlap = ri.top < r0.bottom - 4; break; }
     }
-    const data = { homeV: 'v18245-baffle1to1', t: Date.now(), cols: getComputedStyle(grid).gridTemplateColumns, rows: getComputedStyle(grid).gridAutoRows, card0: Math.round(r0.width) + 'x' + Math.round(r0.height), second, overlap };
+    const data = { homeV: 'v18246-7fix', t: Date.now(), cols: getComputedStyle(grid).gridTemplateColumns, rows: getComputedStyle(grid).gridAutoRows, card0: Math.round(r0.width) + 'x' + Math.round(r0.height), second, overlap };
     localStorage.setItem(key, JSON.stringify(data));
     if (overlap) pushErr('selfcheck', 'Grid cards overlap (' + key + ')', 'card0=' + data.card0 + ' cols=' + data.cols + ' rows=' + data.rows + ' ' + second);
   } catch (e) {}
@@ -792,7 +794,7 @@ function renderDocs() {
       }
       const sub = sel => { const el = c0.querySelector(sel); if (!el) return '-'; const r = el.getBoundingClientRect(); return Math.round(r.width) + 'x' + Math.round(r.height); };
       const im = c0.querySelector('.dc-preview img');
-      const data = { homeV: 'v18245-baffle1to1', q: libQ ? 1 : 0, t: Date.now(), cols: getComputedStyle(grid).gridTemplateColumns, rows: getComputedStyle(grid).gridAutoRows, card0: Math.round(r0.width) + 'x' + Math.round(r0.height),
+      const data = { homeV: 'v18246-7fix', q: libQ ? 1 : 0, t: Date.now(), cols: getComputedStyle(grid).gridTemplateColumns, rows: getComputedStyle(grid).gridAutoRows, card0: Math.round(r0.width) + 'x' + Math.round(r0.height),
         aspect: c0cs.aspectRatio, container: c0cs.containerType, main: sub('.dc-main'), prev: sub('.dc-preview'),
         img: im ? ('nw=' + im.naturalWidth + 'x' + im.naturalHeight) : 'noimg', second, overlap };
       localStorage.setItem('notes.libdiag', JSON.stringify(data));
@@ -842,10 +844,72 @@ function docPop(d, anchorEl, scrubPid) {
     items
   });
 }
+function closeFolderPickerDrawer() {
+  const el = $('hx-move-drawer'); if (el) el.remove();
+  try { Shield.disarm('movefolder'); } catch (e) {}
+}
+function openFolderPickerDrawer(title, onPick, excludeFids) {
+  closeFolderPickerDrawer();
+  const excl = new Set(excludeFids || []);
+  const exp = new Set(TreePanel && TreePanel.expanded ? [...TreePanel.expanded] : []);
+  const CHEV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>';
+  const X_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M6.5 6.5 17.5 17.5M17.5 6.5 6.5 17.5"/></svg>';
+  const drawer = document.createElement('div');
+  drawer.id = 'hx-move-drawer';
+  drawer.innerHTML = `<div class="hx-mv-head"><span class="hx-mv-title">${escapeHtml(title || (UI_LANG === 'zh' ? '移动到文件夹' : 'Move to folder'))}</span><button type="button" class="hx-mv-close" title="Close">${X_IC}</button></div><div class="hx-mv-list"></div>`;
+  const closeBtn = drawer.querySelector('.hx-mv-close');
+  if (closeBtn) closeBtn.onclick = () => closeFolderPickerDrawer();
+  const list = drawer.querySelector('.hx-mv-list');
+  const render = () => {
+    list.innerHTML = '';
+    const m = FTree.byId();
+    const children = new Map();
+    for (const f of state.folders) {
+      const p = FTree.parentOf(f, m);
+      if (!children.has(p)) children.set(p, []);
+      children.get(p).push(f);
+    }
+    const mkRow = (fid, name, depth, hasKids, isOpen) => {
+      const r = document.createElement('button');
+      r.type = 'button'; r.className = 'hx-mv-row';
+      r.style.paddingLeft = (10 + depth * 18) + 'px';
+      r.innerHTML = `<span class="mv-chev${hasKids ? (isOpen ? ' open' : '') : ' empty'}">${CHEV}</span><span class="mv-ic">${TAB_KIND_ICONS.folder}</span><span class="mv-name">${escapeHtml(name)}</span>`;
+      const chev = r.querySelector('.mv-chev');
+      if (hasKids && chev) {
+        chev.onclick = e => {
+          e.stopPropagation();
+          if (exp.has(fid)) exp.delete(fid); else exp.add(fid);
+          render();
+        };
+      }
+      r.onclick = () => { closeFolderPickerDrawer(); onPick && onPick(fid || null); };
+      list.appendChild(r);
+    };
+    mkRow('', UI_LANG === 'zh' ? '未分类 (Uncategorized)' : 'Uncategorized', 0, false, false);
+    const seen = new Set();
+    const walk = (pid, depth) => {
+      for (const f of (children.get(pid) || [])) {
+        if (seen.has(f.id) || excl.has(f.id)) continue;
+        seen.add(f.id);
+        const kids = (children.get(f.id) || []).filter(k => !excl.has(k.id));
+        const isOpen = exp.has(f.id);
+        mkRow(f.id, f.name, depth, kids.length > 0, isOpen);
+        if (isOpen && kids.length) walk(f.id, depth + 1);
+      }
+    };
+    walk(null, 0);
+  };
+  render();
+  document.body.appendChild(drawer);
+  Shield.arm('movefolder', 95, 0, () => closeFolderPickerDrawer());
+}
 function moveDocMenu(d) {
-  const items = [{ label: 'Uncategorized', onClick: async () => { d.folderId = null; await Store.putDoc(d); refreshLibrary(); } }];
-  for (const o of FTree.ordered()) items.push({ label: '\u00a0\u00a0\u00a0'.repeat(o.depth) + o.f.name, onClick: async () => { d.folderId = o.f.id; await Store.putDoc(d); refreshLibrary(); } });
-  menuModal('Move to', items);
+  openFolderPickerDrawer(UI_LANG === 'zh' ? '移动到文件夹' : 'Move to folder', async tfid => {
+    d.folderId = tfid; d.updatedAt = Date.now();
+    await Store.putDoc(d);
+    await refreshLibrary();
+    toast(UI_LANG === 'zh' ? '已移动' : 'Moved');
+  });
 }
 /* 首页拖拽入夹（v0.29.0）：触摸/笔长按 330ms 起拖（等待中移动超 10px 取消、
    让给滚动），鼠标移动 7px 起拖。拖影跟随，文件夹行高亮，松手落库——
@@ -1084,22 +1148,18 @@ $('btn-new-folder').onclick = () => promptNewFolder(null);
 { const hnb = $('home-new-btn'); if (hnb) hnb.addEventListener('pointerdown', e => { e.preventDefault(); if (ArcFan.mode === 'new') { ArcFan.close(); return; } NewFanOpen(hnb, e.pointerId); }); }
 { const bm = $('tree-batch-move'); if (bm) bm.onclick = () => {
   const docIds = [...TreePanel.batchSel].filter(k => k.startsWith('d:')).map(k => k.slice(2));
-  if (!docIds.length) { toast(UI_LANG === 'zh' ? '请选择文件进行移动' : 'Select files to move'); return; }
-  const firstDoc = state.docs.find(d => d.id === docIds[0]);
-  if (firstDoc && docIds.length === 1) { moveDocMenu(firstDoc); return; }
-  const folders = [{ id: '', name: 'Uncategorized', depth: 0 }].concat(FTree.ordered().map(o => ({ id: o.f.id, name: o.f.name, depth: o.depth })));
-  showModal(UI_LANG === 'zh' ? '移动到文件夹' : 'Move to folder',
-    '<div class="pick-list" style="display:flex;flex-direction:column;gap:6px">' + folders.map(f => `<button type="button" class="pick-item" data-fid="${f.id}" style="padding-left:${14 + (f.depth || 0) * 16}px">${escapeHtml(f.name)}</button>`).join('') + '</div>',
-    []);
-  document.querySelectorAll('#modal-body .pick-item').forEach(b => b.onclick = async () => {
-    const tfid = b.dataset.fid || null;
-    hideModal();
+  const fIds = [...TreePanel.batchSel].filter(k => k.startsWith('f:')).map(k => k.slice(2));
+  if (!docIds.length && !fIds.length) { toast(UI_LANG === 'zh' ? '请选择文件或文件夹' : 'Select items to move'); return; }
+  const excl = [];
+  for (const fid of fIds) FTree.subtreeIds(fid).forEach(x => excl.push(x));
+  openFolderPickerDrawer(UI_LANG === 'zh' ? '移动到文件夹' : 'Move to folder', async tfid => {
     for (const id of docIds) { const d = state.docs.find(x => x.id === id); if (d) { d.folderId = tfid; d.updatedAt = Date.now(); await Store.putDoc(d); } }
+    for (const fid of fIds) { const f = state.folders.find(x => x.id === fid); if (f) await moveFolderTo(f, tfid); }
     TreePanel.setBatchMode(false);
     await refreshLibrary();
-    if (state.homeActive) buildHomeGrid(state.homeActive);
-    toast(UI_LANG === 'zh' ? ('已移动 ' + docIds.length + ' 个文件') : ('Moved ' + docIds.length + ' files'));
-  });
+    const n = docIds.length + fIds.length;
+    toast(UI_LANG === 'zh' ? ('已移动 ' + n + ' 项') : ('Moved ' + n + ' item' + (n > 1 ? 's' : '')));
+  }, excl);
 }; }
 { const dh = $('tree-batch-del-host'), db = $('tree-batch-del');
   if (dh && db) bindSlideDelete(dh, db, {
@@ -6189,9 +6249,11 @@ function measureMdHtml(html) {
   mdMeasureEl.innerHTML = html;
   return Math.max(200, mdMeasureEl.scrollHeight);
 }
-async function createMdDoc(title, text) {
+async function createMdDoc(title, text, explicitFid) {
+  const targetFid = explicitFid !== undefined ? (explicitFid || null)
+    : (state.curFolder !== 'all' && state.curFolder !== 'none' ? state.curFolder : null);
   const doc = { id: Store.uid(),
-                folderId: state.curFolder !== 'all' && state.curFolder !== 'none' ? state.curFolder : null,
+                folderId: targetFid,
                 title: title || 'Untitled Markdown', kind: 'md', pageSize: 'A4',
                 pageCount: 1, createdAt: Date.now(), updatedAt: Date.now(), thumb: '' };
   if (pendingCover) { doc.cover = pendingCover; pendingCover = null; }
@@ -6576,7 +6638,8 @@ const CodeView = (() => {
   return { open, close };
 })();
 async function importCodeFile(file, ext) {
-  const doc = { id: Store.uid(), folderId: null, title: (file.name || 'Code').replace(/\.[^.]+$/, ''), kind: 'code', lang: CODE_LANGS[ext] || 'cpp', ext: ext || '', createdAt: Date.now(), updatedAt: Date.now(), pageCount: 1 };
+  const tfid = state.curFolder !== 'all' && state.curFolder !== 'none' ? state.curFolder : null;
+  const doc = { id: Store.uid(), folderId: tfid, title: (file.name || 'Code').replace(/\.[^.]+$/, ''), kind: 'code', lang: CODE_LANGS[ext] || 'cpp', ext: ext || '', createdAt: Date.now(), updatedAt: Date.now(), pageCount: 1 };
   await Store.putFile(doc.id, file);
   await Store.putDoc(doc);
   const page = { id: Store.uid(), docId: doc.id, idx: 0, template: 'blank', spacing: 36, strokes: [], blocks: [] };
@@ -6584,7 +6647,8 @@ async function importCodeFile(file, ext) {
   await refreshLibrary(); openDoc(doc.id);
 }
 async function importAudioFile(file) {
-  const doc = { id: Store.uid(), folderId: null, title: (file.name || 'Audio').replace(/\.[^.]+$/, ''), kind: 'audio', createdAt: Date.now(), updatedAt: Date.now(), pageCount: 1 };
+  const tfid = state.curFolder !== 'all' && state.curFolder !== 'none' ? state.curFolder : null;
+  const doc = { id: Store.uid(), folderId: tfid, title: (file.name || 'Audio').replace(/\.[^.]+$/, ''), kind: 'audio', createdAt: Date.now(), updatedAt: Date.now(), pageCount: 1 };
   await Store.putFile(doc.id, file);
   try {
     const u = URL.createObjectURL(file);
@@ -6620,7 +6684,8 @@ async function importSharedImage(file) {
   if (!natW) { toast('Failed to read the image'); return; }
   const size = PAGE_SIZES.A4;
   const w = size.w, h = Math.round(size.w * natH / natW);
-  const doc = { id: Store.uid(), folderId: null, title: ((blob && blob.name) || (typeof file === 'string' ? 'Gallery image' : 'Image')).replace(/\.[^.]+$/, ''), kind: 'notebook', pic: true, svg: isSvg, pageSize: 'A4', createdAt: Date.now(), updatedAt: Date.now(), pageCount: 1 };
+  const tfid = state.curFolder !== 'all' && state.curFolder !== 'none' ? state.curFolder : null;
+  const doc = { id: Store.uid(), folderId: tfid, title: ((blob && blob.name) || (typeof file === 'string' ? 'Gallery image' : 'Image')).replace(/\.[^.]+$/, ''), kind: 'notebook', pic: true, svg: isSvg, pageSize: 'A4', createdAt: Date.now(), updatedAt: Date.now(), pageCount: 1 };
   const page = { id: Store.uid(), docId: doc.id, idx: 0, template: 'blank', spacing: 36, strokes: [], blocks: [],
                  imgSrc: dataUrl, imgW: w, imgH: h };
   page.thumb = pageThumbSvg(page, { w, h }); doc.thumb = page.thumb;
@@ -7009,6 +7074,7 @@ const MdHistory = {
     if (window.MdInlineEdit && MdInlineEdit.active) await MdInlineEdit.exit();
     if (window.MdBlockSel) MdBlockSel.clear();
     const rec = stack.pop();
+    if (isRedo) rec.ts = Date.now(); else rec.redoTs = Date.now();
     other.push(rec);
     const val = isRedo ? rec.after : rec.before;
     const doc = state.doc, en = state.engine;
@@ -11009,7 +11075,9 @@ function railHistoryDo(isRedo) {
     if (canMd && canEng) {
       const mdTop = (isRedo ? MdHistory.redoStack : MdHistory.undoStack).at(-1);
       const engTop = state.engine && (isRedo ? state.engine.redoStack : state.engine.history).at(-1);
-      if (mdTop && (!engTop || !engTop.ts || mdTop.ts >= engTop.ts)) { MdHistory.apply(isRedo); return; }
+      const mdTs = mdTop ? (isRedo ? (mdTop.redoTs || mdTop.ts || 0) : (mdTop.ts || 0)) : 0;
+      const engTs = engTop ? (isRedo ? (engTop.redoTs || engTop.ts || 0) : (engTop.ts || 0)) : 0;
+      if (mdTop && mdTs >= engTs) { MdHistory.apply(isRedo); return; }
     }
   }
   if (!state.engine) return;
@@ -13023,6 +13091,15 @@ function setNativeInk(on) {
 })();
 
 const CHANGELOG = [
+  { v: '1.8.246', d: '2026-12-18', t: '7 项核心修复与挡板/重命名/移动抽屉升级', items: [
+    '修复 MD 文档撤销/重做错乱：为笔迹历史补全时间戳，严格按操作先后顺序撤销笔迹或文本，不再误丢笔迹。',
+    '修复文件树文件夹后新建/导入文件落入 Uncategorized 的问题：显式传递目标文件夹并修复图片/音频/代码导入归类。',
+    '修复文件重命名刷新延迟：改名后立即同步卡片页、文件树与顶栏标签。',
+    '文件树文件/文件夹重命名升级为行内胶囊输入框（确认对号 + 右侧叉号放弃），不再弹旧弹窗。',
+    '修复卡片页多选蓝圈数字隐身问题，卡片页与文件树多选数字圈统一三档定宽（0-9/10-99/100+），支持长按选中文件夹卡片。',
+    'Move to folder 重构为纯文件夹侧边栏抽屉（仅文件夹树，点选即移入），修复原空面板问题。',
+    '卡片挡板展开改版：先定 120×32 删除轨道与两端 32×32 正圆删除/三点位，中间重命名/封面/导出支持横向顺滑滚动。'
+  ] },
   { v: '1.8.245', d: '2026-12-18', t: '文件卡片挡板图标精修正圆与导出图标统一', items: [
     '文件卡片底部挡板改为左右对称 6px 留边、5 个 24×24 正圆等距槽位，修复图标按压底圈与右滑删除手柄被挤成椭圆的问题。',
     '卡片导出按钮统一复用设置页诊断分享同款图标（黑色）。'
@@ -19589,17 +19666,23 @@ function closeHomeTab(fid) {
     if (state.doc) openDoc(state.doc.id); else { renderTabs(); closeDoc(); }
   } else renderTabs();
 }
+function setBadgeCount(el, n) {
+  if (!el) return;
+  const v = Math.max(0, n | 0);
+  el.textContent = String(v);
+  el.dataset.digits = v >= 100 ? '3' : (v >= 10 ? '2' : '1');
+}
 const HomeBatch = {
   on: false, sel: new Set(),
-  enter(docId) { this.on = true; if (docId) this.sel.add(docId); this.sync(); },
+  enter(key) { this.on = true; if (key) this.sel.add(key); this.sync(); },
   exit() { this.on = false; this.sel.clear(); this.sync(); },
-  toggle(docId) { if (this.sel.has(docId)) this.sel.delete(docId); else this.sel.add(docId); this.sync(); },
+  toggle(key) { if (this.sel.has(key)) this.sel.delete(key); else this.sel.add(key); this.sync(); },
   sync() {
     const head = $('home-head'), bar = $('home-batchbar'), nb = $('home-new-btn'), cnt = $('home-batch-count'), del = $('home-batch-del');
     if (head) head.classList.toggle('batch-on', this.on);
     if (bar) bar.hidden = !this.on;
     if (nb) nb.hidden = this.on;
-    if (cnt) cnt.textContent = String(this.sel.size);
+    setBadgeCount(cnt, this.sel.size);
     if (del) del.disabled = !this.sel.size;
     const grid = $('home-grid');
     if (grid) {
@@ -19610,38 +19693,44 @@ const HomeBatch = {
         const ck = c.querySelector('.dc-chk');
         if (ck) ck.classList.toggle('on', has);
       });
+      grid.querySelectorAll('.folder-card[data-fid]').forEach(c => {
+        const has = this.sel.has('f:' + c.dataset.fid);
+        c.classList.toggle('batsel', has);
+        const ck = c.querySelector('.dc-chk');
+        if (ck) ck.classList.toggle('on', has);
+      });
     }
   }
 };
 {
   const done = $('home-batch-done'); if (done) done.onclick = () => HomeBatch.exit();
   const mv = $('home-batch-move'); if (mv) mv.onclick = () => {
-    const ids = [...HomeBatch.sel]; if (!ids.length) return;
-    const folders = [{ id: '', name: 'Uncategorized', depth: 0 }].concat(FTree.ordered().map(o => ({ id: o.f.id, name: o.f.name, depth: o.depth })));
-    showModal(UI_LANG === 'zh' ? '移动到文件夹' : 'Move to folder',
-      '<div class="pick-list" style="display:flex;flex-direction:column;gap:6px">' + folders.map(f => `<button type="button" class="pick-item" data-fid="${f.id}" style="padding-left:${14 + (f.depth || 0) * 16}px">${escapeHtml(f.name)}</button>`).join('') + '</div>',
-      []);
-    document.querySelectorAll('#modal-body .pick-item').forEach(b => b.onclick = async () => {
-      const tfid = b.dataset.fid || null;
-      hideModal();
-      for (const id of ids) { const d = state.docs.find(x => x.id === id); if (d) { d.folderId = tfid; d.updatedAt = Date.now(); await Store.putDoc(d); } }
+    const keys = [...HomeBatch.sel]; if (!keys.length) return;
+    const fIds = keys.filter(k => k.startsWith('f:')).map(k => k.slice(2));
+    const docIds = keys.filter(k => !k.startsWith('f:'));
+    const excl = [];
+    for (const fid of fIds) FTree.subtreeIds(fid).forEach(x => excl.push(x));
+    openFolderPickerDrawer(UI_LANG === 'zh' ? '移动到文件夹' : 'Move to folder', async tfid => {
+      for (const id of docIds) { const d = state.docs.find(x => x.id === id); if (d) { d.folderId = tfid; d.updatedAt = Date.now(); await Store.putDoc(d); } }
+      for (const fid of fIds) { const f = state.folders.find(x => x.id === fid); if (f) await moveFolderTo(f, tfid); }
       HomeBatch.exit();
       await refreshLibrary();
-      if (state.homeActive) buildHomeGrid(state.homeActive);
-      toast(UI_LANG === 'zh' ? ('已移动 ' + ids.length + ' 个文件') : ('Moved ' + ids.length + ' files'));
-    });
+      toast(UI_LANG === 'zh' ? ('已移动 ' + keys.length + ' 项') : ('Moved ' + keys.length + ' item' + (keys.length > 1 ? 's' : '')));
+    }, excl);
   };
   const dh = $('home-batch-del-host'), db = $('home-batch-del');
   if (dh && db) bindSlideDelete(dh, db, {
     canStart: () => HomeBatch.sel.size > 0,
     requireRing: () => HomeBatch.sel.size >= 2,
     onConfirm: async () => {
-      const ids = [...HomeBatch.sel]; if (!ids.length) return;
-      for (const id of ids) await deleteDocSilent(id);
+      const keys = [...HomeBatch.sel]; if (!keys.length) return;
+      const fIds = keys.filter(k => k.startsWith('f:')).map(k => k.slice(2));
+      const docIds = keys.filter(k => !k.startsWith('f:'));
+      for (const id of docIds) await deleteDocSilent(id);
+      if (fIds.length) await deleteFoldersByIds(fIds);
       HomeBatch.exit();
       await refreshLibrary();
-      if (state.homeActive) buildHomeGrid(state.homeActive);
-      toast(UI_LANG === 'zh' ? ('已删除 ' + ids.length + ' 个文件') : ('Deleted ' + ids.length + ' files'));
+      toast(UI_LANG === 'zh' ? ('已删除 ' + keys.length + ' 项') : ('Deleted ' + keys.length + ' item' + (keys.length > 1 ? 's' : '')));
     }
   });
 }
@@ -19668,8 +19757,30 @@ function buildHomeGrid(fid) {
   grid.innerHTML = '';
   $('home-empty').hidden = (docs.length + homeChildFs.length) > 0;
   const frag = document.createDocumentFragment();
-  for (const f of homeChildFs) frag.appendChild(folderCardEl(f, x => openHomeTab(x.id)));
   const CHK_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5 9.5-10"/></svg>';
+  for (const f of homeChildFs) {
+    const fc = folderCardEl(f, x => {
+      if (HomeBatch.on) { HomeBatch.toggle('f:' + x.id); return; }
+      openHomeTab(x.id);
+    });
+    fc.dataset.fid = f.id;
+    const chk = document.createElement('span');
+    chk.className = 'dc-chk';
+    chk.innerHTML = CHK_IC;
+    fc.appendChild(chk);
+    let flpT = null, flpX = 0, flpY = 0, flpFired = false;
+    const flpClr = () => { if (flpT) { clearTimeout(flpT); flpT = null; } };
+    fc.addEventListener('pointerdown', e => {
+      flpClr(); flpFired = false; flpX = e.clientX; flpY = e.clientY;
+      flpT = setTimeout(() => { flpT = null; flpFired = true; HomeBatch.enter('f:' + f.id); }, 420);
+    });
+    fc.addEventListener('pointermove', e => { if (flpT && Math.hypot(e.clientX - flpX, e.clientY - flpY) > 10) flpClr(); });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => fc.addEventListener(ev, flpClr));
+    fc.addEventListener('contextmenu', e => e.preventDefault());
+    const origClick = fc.onclick;
+    fc.onclick = e => { if (flpFired) { flpFired = false; return; } if (origClick) origClick(e); };
+    frag.appendChild(fc);
+  }
   const CARD_IC_DEL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 6.8h17"/><path d="M8.5 6.8V5a1.5 1.5 0 0 1 1.5-1.5h4A1.5 1.5 0 0 1 15.5 5v1.8"/><path d="M5.6 6.8l1.1 12.1a2 2 0 0 0 2 1.8h6.6a2 2 0 0 0 2-1.8l1.1-12.1"/><path d="M9.8 11v5.5M14.2 11v5.5"/></svg>';
   const CARD_IC_REN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 5.2H6.8A2.6 2.6 0 0 0 4.2 7.8v9.4a2.6 2.6 0 0 0 2.6 2.6h9.4a2.6 2.6 0 0 0 2.6-2.6v-5.7"/><path d="M18.4 4.2a1.7 1.7 0 0 1 2.4 2.4L12.6 14.8l-3.2.8.8-3.2 8.2-8.2Z"/></svg>';
   const CARD_IC_COV = _hxDocIc('#191919', '#9ca3af', '<rect x="6.6" y="9.8" width="9.2" height="7.6" rx="1.6" stroke="#fff" stroke-width="1.35"/><circle cx="9.3" cy="12.2" r="1.0" fill="#fff"/><path d="M7.4 16.6l1.6-1.9q.45-.45.9 0l.8.8-1.2 1.2H7.4Z" fill="#fff"/><path d="M10.1 16.7l2.5-3.3q.45-.55.9 0l1.5 1.9v1.4h-4.9Z" fill="#fff"/>');
@@ -19713,9 +19824,11 @@ function buildHomeGrid(fid) {
           <div class="dc-normal"><span class="dc-ic">${tabKindIcon(ct)}</span><div class="dc-meta"><span class="dc-name">${escapeHtml(d.title)}</span><span class="dc-pages">${d.pageCount || 1} page</span></div></div>
           <div class="dc-acts">
             <span class="dc-abtn del" data-ca="del" title="Slide right to delete">${CARD_IC_DEL}</span>
-            <span class="dc-abtn" data-ca="ren" title="Rename">${CARD_IC_REN}</span>
-            <span class="dc-abtn" data-ca="cov" title="Cover">${CARD_IC_COV}</span>
-            <span class="dc-abtn" data-ca="exp" title="Export">${CARD_IC_EXP}</span>
+            <div class="dc-mid-scroll">
+              <span class="dc-abtn" data-ca="ren" title="Rename">${CARD_IC_REN}</span>
+              <span class="dc-abtn" data-ca="cov" title="Cover">${CARD_IC_COV}</span>
+              <span class="dc-abtn" data-ca="exp" title="Export">${CARD_IC_EXP}</span>
+            </div>
           </div>
           <div class="dc-ren">
             <div class="hx-inline-pill"><input type="text" class="hx-inline-inp dc-ren-inp" value="${escapeHtml(d.title)}" autocomplete="off"><span class="hx-inline-btn ok dc-ren-ok" title="Confirm">${CARD_IC_OK}</span></div>
@@ -19877,8 +19990,9 @@ const TreePanel = {
     }
   },
   _row(cls, html) { const b = document.createElement('button'); b.className = 'tree-row ' + cls; b.innerHTML = html; return b; },
-  batchMode: false, batchSel: new Set(), inlineNew: null,
+  batchMode: false, batchSel: new Set(), inlineNew: null, inlineRen: null,
   startInlineCreate(kind, parentId) {
+    this.inlineRen = null;
     if (parentId) this.expanded.add(parentId);
     this.inlineNew = { kind, parentId: parentId || null, scanOpen: false };
     this.renderFolders();
@@ -19888,6 +20002,63 @@ const TreePanel = {
     if (!this.inlineNew) return;
     this.inlineNew = null;
     this.renderFolders();
+  },
+  startInlineRename(kind, id) {
+    this.inlineNew = null;
+    this.inlineRen = { kind, id };
+    this.renderFolders();
+    setTimeout(() => { const inp = $('hx-inline-ren-inp'); if (inp) { inp.focus(); inp.select(); } }, 30);
+  },
+  cancelInlineRename() {
+    if (!this.inlineRen) return;
+    this.inlineRen = null;
+    this.renderFolders();
+  },
+  async commitInlineRename(rawName) {
+    const info = this.inlineRen; if (!info) return;
+    const nv = String(rawName || '').trim();
+    this.inlineRen = null;
+    if (!nv) { this.renderFolders(); return; }
+    if (info.kind === 'folder') {
+      const f = state.folders.find(x => x.id === info.id);
+      if (f && f.name !== nv) { f.name = nv; await Store.putFolder(f); }
+    } else {
+      const d = state.docs.find(x => x.id === info.id);
+      if (d && d.title !== nv) { d.title = nv; d.updatedAt = Date.now(); await Store.putDoc(d); }
+    }
+    await refreshLibrary();
+    this.renderFolders();
+  },
+  _buildInlineRenameRow(kind, id, currentName, docKind) {
+    const zh = UI_LANG === 'zh';
+    const row = document.createElement('div');
+    row.className = 'tree-row hx-inline-row hx-inline-node';
+    const ic = document.createElement('span');
+    ic.className = 'tk-ic';
+    ic.innerHTML = kind === 'folder' ? TAB_KIND_ICONS.folder : tabKindIcon(docKind || 'note');
+    const pill = document.createElement('div');
+    pill.className = 'hx-inline-pill';
+    const inp = document.createElement('input');
+    inp.id = 'hx-inline-ren-inp';
+    inp.type = 'text';
+    inp.className = 'hx-inline-inp';
+    inp.value = currentName || '';
+    inp.autocomplete = 'off';
+    inp.onkeydown = e => {
+      if (e.key === 'Enter') { e.preventDefault(); this.commitInlineRename(inp.value); }
+      else if (e.key === 'Escape') { e.preventDefault(); this.cancelInlineRename(); }
+    };
+    const ok = document.createElement('button');
+    ok.type = 'button'; ok.className = 'hx-inline-btn ok'; ok.title = zh ? '确认' : 'Confirm';
+    ok.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 9.8 17.3 19.5 7.2"/></svg>';
+    ok.onclick = e => { e.stopPropagation(); this.commitInlineRename(inp.value); };
+    pill.appendChild(inp); pill.appendChild(ok);
+    const xBtn = document.createElement('button');
+    xBtn.type = 'button'; xBtn.className = 'hx-inline-btn cancel'; xBtn.title = zh ? '放弃重命名' : 'Cancel';
+    xBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M6.5 6.5 17.5 17.5M17.5 6.5 6.5 17.5"/></svg>';
+    xBtn.onclick = e => { e.stopPropagation(); this.cancelInlineRename(); };
+    row.appendChild(ic); row.appendChild(pill); row.appendChild(xBtn);
+    return row;
   },
   async commitInlineCreate(rawName) {
     const info = this.inlineNew; if (!info) return;
@@ -19903,10 +20074,7 @@ const TreePanel = {
     const fid = info.parentId || null;
     if (/\.md$/i.test(name)) {
       const title = name.replace(/\.md$/i, '').trim() || ('Markdown ' + (state.docs.length + 1));
-      const prevF = state.curFolder;
-      if (fid) state.curFolder = fid;
-      await createMdDoc(title, '# ' + title + '\n\n');
-      state.curFolder = prevF;
+      await createMdDoc(title, '# ' + title + '\n\n', fid);
       this.hide();
       return;
     }
@@ -20002,7 +20170,7 @@ const TreePanel = {
     this.renderFolders(); this.updateBatchBar();
   },
   updateBatchBar() {
-    const c = $('tree-batch-count'); if (c) c.textContent = String(this.batchSel.size);
+    setBadgeCount($('tree-batch-count'), this.batchSel.size);
     const del = $('tree-batch-del'); if (del) del.disabled = !this.batchSel.size;
   },
   renderFolders() {
@@ -20026,6 +20194,9 @@ const TreePanel = {
       const fKey = 'f:' + fid;
       const node = document.createElement('div');
       node.className = depth > 0 ? 'tree-node' : 'tree-node root';
+      if (this.inlineRen && this.inlineRen.kind === 'folder' && this.inlineRen.id === fid) {
+        node.appendChild(this._buildInlineRenameRow('folder', fid, name));
+      } else {
       const row = this._row((isOpen ? 'open' : '') + (isActHome ? ' cur-home' : ''),
         '<span class="chev">' + CHEV + '</span><span class="tk-ic tk-folder">' + FOLDER_IC + '</span><span class="tr-name">' + escapeHtml(name) + '</span>');
       row.dataset.dropFid = fid;
@@ -20101,6 +20272,7 @@ const TreePanel = {
         openHomeTab(fid);
       };
       node.appendChild(row);
+      }
       if (isOpen) {
         const branch = document.createElement('div');
         branch.className = 'tree-branch';
@@ -20117,6 +20289,11 @@ const TreePanel = {
           const dKey = 'd:' + d.id;
           const isCur = !!(state.doc && state.doc.id === d.id && !state.homeActive);
           const dNode = document.createElement('div'); dNode.className = 'tree-node';
+          if (this.inlineRen && this.inlineRen.kind === 'doc' && this.inlineRen.id === d.id) {
+            dNode.appendChild(this._buildInlineRenameRow('doc', d.id, d.title, ct));
+            branch.appendChild(dNode);
+            continue;
+          }
           const r = this._row('sub' + (isCur ? ' cur-doc' : ''), '<span class="tk-ic tk-doc">' + tabKindIcon(ct) + '</span><span class="tr-name">' + escapeHtml(d.title) + '</span>');
           r.dataset.docId = d.id;
           r.dataset.docTitle = d.title || '';
@@ -20190,11 +20367,12 @@ const TreePanel = {
   }
 };
 window.TreePanel = TreePanel;
-/* 点击行内新建区域外任意处自动放弃新建（v1.8.213） */
+/* 点击行内新建/重命名区域外任意处自动放弃（v1.8.246） */
 document.addEventListener('pointerdown', e => {
-  if (!TreePanel.inlineNew) return;
-  if (e.target && e.target.closest && e.target.closest('.hx-inline-node, #tree-add-wrap')) return;
-  TreePanel.cancelInlineCreate();
+  if (!TreePanel.inlineNew && !TreePanel.inlineRen) return;
+  if (e.target && e.target.closest && e.target.closest('.hx-inline-node, #tree-add-wrap, .hx-row-add')) return;
+  if (TreePanel.inlineNew) TreePanel.cancelInlineCreate();
+  if (TreePanel.inlineRen) TreePanel.cancelInlineRename();
 }, true);
 /* 扫描工作台文件选择回流（v1.8.212）：支持单/多选导入并归入目标文件夹 */
 (function wireScanInput() {
@@ -20684,7 +20862,7 @@ window.PlugCap = PlugCap;
         if (d) {
           const items = [
             { label: UI_LANG === 'zh' ? '打开' : 'Open', onClick: () => { TreePanel.setBatchMode(false); TreePanel.hide(); openDoc(d.id); } },
-            { label: UI_LANG === 'zh' ? '重命名' : 'Rename', onClick: () => textModal('Rename', 'Title', d.title, 'Save', async v => { d.title = v; d.updatedAt = Date.now(); await Store.putDoc(d); TreePanel.setBatchMode(false); refreshLibrary(); }) },
+            { label: UI_LANG === 'zh' ? '重命名' : 'Rename', onClick: () => { TreePanel.setBatchMode(false); TreePanel.startInlineRename('doc', d.id); } },
             { label: UI_LANG === 'zh' ? '设置封面' : 'Set cover', onClick: () => setCoverModal(d) },
             { label: UI_LANG === 'zh' ? '导出 PDF' : 'Export PDF', onClick: () => exportDocPdf(d) },
           ];
@@ -20698,7 +20876,7 @@ window.PlugCap = PlugCap;
         if (f) {
           menuModal(f.name, [
             { label: UI_LANG === 'zh' ? '打开文件夹' : 'Open folder', onClick: () => { TreePanel.setBatchMode(false); openHomeTab(fid); } },
-            { label: UI_LANG === 'zh' ? '重命名' : 'Rename', onClick: () => textModal('Rename folder', 'Name', f.name, 'Save', async v => { f.name = v; await Store.putFolder(f); TreePanel.setBatchMode(false); refreshLibrary(); }) },
+            { label: UI_LANG === 'zh' ? '重命名' : 'Rename', onClick: () => { TreePanel.setBatchMode(false); TreePanel.startInlineRename('folder', fid); } },
             { label: UI_LANG === 'zh' ? '新建子文件夹' : 'New subfolder', onClick: () => { TreePanel.setBatchMode(false); TreePanel.expanded.add(fid); promptNewFolder(fid); } },
           ]);
           return;
