@@ -3858,13 +3858,84 @@ html [data-plug="telepic"] .tp-state { color: #a1a1aa; }
   background: var(--hx-blue); color: #ffffff; border-color: var(--hx-blue);
 }
 .md-rel-img {
-  display: block; max-width: 100%; height: auto; margin: 10px auto;
+  display: block; max-width: 100%; height: auto; margin: 0 auto;
   border-radius: 8px; border: 1px solid rgba(15, 23, 42, .08);
   background: #f8fafc;
 }
 .md-rel-img.broken {
   min-height: 44px; padding: 10px 14px; font-size: 12px; color: #94a3b8;
   border-style: dashed;
+}
+.md-rel-fig {
+  margin: 10px 0; padding: 0; display: flex; flex-direction: column; align-items: center; gap: 4px;
+}
+.md-rel-cap {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px; line-height: 1.35; color: #64748b;
+  background: rgba(15, 23, 42, .04); border-radius: 6px; padding: 2px 8px;
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.md-body.hx-editing .md-rel-cap {
+  color: var(--hx-blue); background: var(--hx-blue-bg); cursor: pointer;
+}
+.hx-math-chip { display: inline; }
+.hx-math-chip[data-disp="1"] { display: block; text-align: center; margin: 8px 0; }
+.md-body.hx-editing .hx-math-chip,
+.block-txt.hx-editing .hx-math-chip {
+  border-radius: 6px; padding: 1px 4px;
+  background: rgba(62, 123, 250, .07);
+  box-shadow: inset 0 0 0 1px rgba(62, 123, 250, .24);
+  cursor: pointer;
+}
+.md-body.hx-editing,
+.block-txt.hx-editing {
+  outline: none !important;
+  user-select: text !important; -webkit-user-select: text !important;
+  caret-color: var(--hx-blue);
+  pointer-events: auto !important;
+  touch-action: pan-y;
+}
+#hx-edit-bar[hidden] { display: none !important; }
+#hx-edit-bar {
+  position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%);
+  z-index: 260; display: inline-flex; align-items: center; gap: 4px;
+  max-width: calc(100vw - 20px); overflow-x: auto; scrollbar-width: none;
+  padding: 5px 8px; border-radius: 999px;
+  background: var(--w-paper, #ffffff); border: 1px solid var(--w-line, rgba(15,23,42,.08));
+  box-shadow: 0 10px 28px rgba(15, 23, 42, .14), 0 2px 6px rgba(15, 23, 42, .06);
+}
+#hx-edit-bar::-webkit-scrollbar { display: none; }
+.hx-eb-btn {
+  flex: none; min-width: 34px; height: 34px; padding: 0 8px;
+  border: none; border-radius: 17px; background: transparent;
+  color: var(--w-ink, #191919); font-size: 13.5px; font-weight: 600;
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.hx-eb-btn svg { width: 17px; height: 17px; display: block; }
+.hx-eb-btn:active, .hx-eb-btn.on { background: var(--hx-blue-bg, #edf3ff); color: var(--hx-blue, #3e7bfa); }
+.hx-eb-btn.fx { font-family: Georgia, serif; font-size: 14.5px; color: var(--hx-blue, #3e7bfa); background: var(--hx-blue-bg, #edf3ff); }
+.hx-eb-btn.src { font-family: ui-monospace, monospace; font-size: 12px; color: var(--w-muted, #64748b); }
+.hx-eb-btn.done { background: var(--hx-blue, #3e7bfa); color: #ffffff; width: 34px; padding: 0; }
+.hx-eb-sep { width: 1px; height: 18px; background: var(--w-line, rgba(15,23,42,.1)); margin: 0 2px; flex: none; }
+/* 公式编辑器 HyperOS 归一化微调（保留全部原有结构与键盘） */
+.tex-mode {
+  border: none !important; background: var(--w-track, #f1f3f7) !important;
+  color: var(--w-ink2, #475569) !important; border-radius: 999px !important;
+  padding: 6px 14px !important; font-size: 12.5px !important; font-weight: 600 !important;
+}
+.tex-mode.on {
+  background: var(--hx-blue-bg, #edf3ff) !important;
+  color: var(--hx-blue, #3e7bfa) !important;
+  box-shadow: inset 0 0 0 1px rgba(62, 123, 250, .28) !important;
+}
+#tex-view {
+  border-color: var(--w-line, rgba(15,23,42,.1)) !important;
+  border-radius: 14px !important; background: #fafbfd !important;
+}
+.tex-kbd-tabs button.active {
+  background: var(--hx-blue-bg, #edf3ff) !important;
+  color: var(--hx-blue, #3e7bfa) !important;
+  box-shadow: none !important;
 }
 .md-live-ed {
   display: block; width: 100%; min-height: 420px; box-sizing: border-box;

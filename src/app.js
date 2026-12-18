@@ -1,7 +1,7 @@
 'use strict';
 /* UI 装配：文件库 + 文档视图 + 弹窗。引擎在 ink.js，存储在 store.js。 */
 const $ = id => document.getElementById(id);
-const APP_VER = '1.8.235';
+const APP_VER = '1.8.236';
 /* 错误日志：同步错误与未处理 Promise 拒绝都记下来，供诊断弹窗回传（v0.7.2 诊断版） */
 function pushErr(kind, msg, stack) {
   try {
@@ -689,7 +689,7 @@ function sampleGridDiag(grid, key) {
       const ri = cards[i].getBoundingClientRect();
       if (Math.abs(ri.left - r0.left) < 4 && ri.top > r0.top + 4) { second = 'nextRowTop=' + Math.round(ri.top) + ' prevBottom=' + Math.round(r0.bottom); overlap = ri.top < r0.bottom - 4; break; }
     }
-    const data = { homeV: 'v18235-ghmirror', t: Date.now(), cols: getComputedStyle(grid).gridTemplateColumns, rows: getComputedStyle(grid).gridAutoRows, card0: Math.round(r0.width) + 'x' + Math.round(r0.height), second, overlap };
+    const data = { homeV: 'v18236-wysiwyg', t: Date.now(), cols: getComputedStyle(grid).gridTemplateColumns, rows: getComputedStyle(grid).gridAutoRows, card0: Math.round(r0.width) + 'x' + Math.round(r0.height), second, overlap };
     localStorage.setItem(key, JSON.stringify(data));
     if (overlap) pushErr('selfcheck', 'Grid cards overlap (' + key + ')', 'card0=' + data.card0 + ' cols=' + data.cols + ' rows=' + data.rows + ' ' + second);
   } catch (e) {}
@@ -792,7 +792,7 @@ function renderDocs() {
       }
       const sub = sel => { const el = c0.querySelector(sel); if (!el) return '-'; const r = el.getBoundingClientRect(); return Math.round(r.width) + 'x' + Math.round(r.height); };
       const im = c0.querySelector('.dc-preview img');
-      const data = { homeV: 'v18235-ghmirror', q: libQ ? 1 : 0, t: Date.now(), cols: getComputedStyle(grid).gridTemplateColumns, rows: getComputedStyle(grid).gridAutoRows, card0: Math.round(r0.width) + 'x' + Math.round(r0.height),
+      const data = { homeV: 'v18236-wysiwyg', q: libQ ? 1 : 0, t: Date.now(), cols: getComputedStyle(grid).gridTemplateColumns, rows: getComputedStyle(grid).gridAutoRows, card0: Math.round(r0.width) + 'x' + Math.round(r0.height),
         aspect: c0cs.aspectRatio, container: c0cs.containerType, main: sub('.dc-main'), prev: sub('.dc-preview'),
         img: im ? ('nw=' + im.naturalWidth + 'x' + im.naturalHeight) : 'noimg', second, overlap };
       localStorage.setItem('notes.libdiag', JSON.stringify(data));
@@ -3352,6 +3352,7 @@ function findMathSegs(text) {
   return segs;
 }
 function openTextEditModal(blk, page, presetText) {
+  if (window.MdInlineEdit && blk && presetText == null && state.engine && MdInlineEdit.enterBlock(blk, page)) return;
   showModal('Edit text (Markdown)', `<div class="field"><textarea id="txt-edit" rows="9" style="width:100%;box-sizing:border-box;border:1px solid #e7e5e4;border-radius:10px;padding:9px 11px;font-size:14px;line-height:1.6">${escapeHtml(presetText != null ? presetText : (blk.text || ''))}</textarea></div><div style="font-size:12px;color:#a8a29e">Formula写 $...$ 或 $$...$$；Put the cursor inside a formula and tap Formula Editor to edit it visually. Outside a formula, it inserts a new one.</div>`, [
     { label: 'Formula editor', onClick: () => openTextFormula(blk, page) },
     { label: 'Save', primary: true, onClick: () => {
@@ -4315,10 +4316,13 @@ function openTexEditor(existing, pageIdx, opts) {
   ED = { root: latexToTree(initialTex || ''), existing: existing || null, pageIdx, opts };
   ED.cursor = { seq: ED.root, idx: ED.root.items.length };
   window.__modalLock = true;
+  const zh = UI_LANG === 'zh';
+  let texDisp = !!opts.display;
   showModal(opts.title || (existing ? 'Edit formula' : 'Insert formula'), `
-    <div style="display:flex;gap:6px;margin-bottom:6px">
+    <div style="display:flex;gap:6px;margin-bottom:8px;align-items:center;flex-wrap:wrap">
       <button id="tex-mode-struct" class="tex-mode on">Structure</button>
       <button id="tex-mode-linear" class="tex-mode">Linear</button>
+      ${opts.allowDisplayToggle ? `<div style="flex:1"></div><button id="tex-disp-in" class="tex-mode ${texDisp ? '' : 'on'}">${zh ? '行内' : 'Inline'}</button><button id="tex-disp-blk" class="tex-mode ${texDisp ? 'on' : ''}">${zh ? '独占居中' : 'Block'}</button>` : ''}
     </div>
     <div id="tex-linear-row" style="display:none;margin-bottom:6px">
       <input id="tex-linear" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type as written, e.g. y=(e^-2x-1)/x^2" style="width:100%;box-sizing:border-box;font-size:15px;font-family:ui-monospace,Menlo,monospace">
@@ -4338,7 +4342,7 @@ function openTexEditor(existing, pageIdx, opts) {
     { label: existing || opts.saveLabel ? (opts.saveLabel || 'Save') : 'Insert', icon: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>', primary: true, onClick: () => {
         const v = seqToLatex(ED.root).trim();
         if (opts.onSave) {
-          const r = opts.onSave(v);
+          const r = opts.onSave(v, texDisp);
           if (r === false) return; // 校验没过：留在编辑器里，错误写在 #tex-err
           ED = null; hideModal();
           return;
@@ -4357,6 +4361,11 @@ function openTexEditor(existing, pageIdx, opts) {
   // C1 线性输入模式（v1.7.0）：一行式按书写顺序输入，实时 latexToTree 转结构；与结构模式共用 ED 树、校验、预览与 C2 写回
   const linRow = $('tex-linear-row'), linInp = $('tex-linear');
   const mStruct = $('tex-mode-struct'), mLinear = $('tex-mode-linear');
+  const dIn = $('tex-disp-in'), dBlk = $('tex-disp-blk');
+  if (dIn && dBlk) {
+    dIn.onclick = () => { texDisp = false; dIn.classList.add('on'); dBlk.classList.remove('on'); };
+    dBlk.onclick = () => { texDisp = true; dBlk.classList.add('on'); dIn.classList.remove('on'); };
+  }
   let texMode = 'struct';
   try { texMode = localStorage.getItem('helix.texMode') || 'struct'; } catch (e) {}
   const setTexMode = m => {
@@ -5718,7 +5727,7 @@ function mdInline(s) {
     .replace(/`([^`]+)`/g, '<code>$1</code>')
     .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (m, alt, src) => {
       if (/^(https?:|data:|blob:)/i.test(src)) return `<img alt="${alt}" src="${src}">`;
-      return `<img class="md-rel-img" alt="${alt}" data-md-src="${src}">`;
+      return `<figure class="md-rel-fig" contenteditable="false" data-md-src="${src}" data-md-alt="${alt}"><img class="md-rel-img" alt="${alt}" data-md-src="${src}"><figcaption class="md-rel-cap">${src}</figcaption></figure>`;
     })
     .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a href="$2">$1</a>')
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
@@ -5975,7 +5984,9 @@ function renderMd(srcText) {
       cache[ck] = rendered;
       if (Object.keys(cache).length > 300) { window.__texCache = {}; window.__texCache[ck] = rendered; }
     }
-    mathSegs.push({ html: rendered, display: !!display });
+    const rawTex = String(tex).trim();
+    const wrapped = `<span class="hx-math-chip" data-tex="${escapeHtml(rawTex)}" data-disp="${display ? 1 : 0}" contenteditable="false">${rendered}</span>`;
+    mathSegs.push({ html: wrapped, display: !!display });
     return '\u0001M' + (mathSegs.length - 1) + '\u0001';
   }
   const srcNoSplit = String(srcText || '').split(/(```[\s\S]*?(?:```|$))/g).map((part, pi) => pi % 2 === 1 ? part : part.replace(/^[ \t]*\/split\s+\^\^\^[ \t]*$/gm, '')).join('');
@@ -6079,7 +6090,7 @@ function renderMd(srcText) {
       closeList(); flushPara();
       const rawP = escapeHtml(bareImg[0]);
       const baseAlt = escapeHtml(bareImg[0].split(/[\\/]/).pop() || 'image');
-      html += `<p class="md-rel-p"><img class="md-rel-img" alt="${baseAlt}" data-md-src="${rawP}"></p>`;
+      html += `<figure class="md-rel-fig" contenteditable="false" data-md-src="${rawP}" data-md-alt="${baseAlt}"><img class="md-rel-img" alt="${baseAlt}" data-md-src="${rawP}"><figcaption class="md-rel-cap">${rawP}</figcaption></figure>`;
       i++; continue;
     }
     closeList();
@@ -6842,15 +6853,8 @@ function resolveMdImages(container, doc) {
 async function insertMdImagePath(relPath, altName) {
   const doc = state.doc;
   if (!doc || doc.kind !== 'md') return;
+  if (window.MdInlineEdit && MdInlineEdit.active && MdInlineEdit.insertImageFig(relPath, altName)) return;
   const snippet = '\n![' + (altName || 'image') + '](' + relPath + ')\n';
-  if (window.MdInlineEdit && MdInlineEdit.active && MdInlineEdit.ta) {
-    const ta = MdInlineEdit.ta;
-    const s = ta.selectionStart || ta.value.length, e = ta.selectionEnd || s;
-    ta.value = ta.value.slice(0, s) + snippet + ta.value.slice(e);
-    ta.selectionStart = ta.selectionEnd = s + snippet.length;
-    await MdInlineEdit.saveNow();
-    return;
-  }
   const en = state.engine;
   const pi = en ? Math.max(0, Math.min((state.pages.length || 1) - 1, en.curPage || 0)) : 0;
   if (doc.mdSplit && state.pages[pi]) {
@@ -6872,61 +6876,449 @@ async function insertMdImagePath(relPath, altName) {
     await fillMdLayer(doc);
   }
 }
-/* ---------------- MD 原地源码编辑器（v1.8.234：工具栏「文本」工具直改，无需弹窗） ---------------- */
+/* ---------------- 统一所见即所得富文本 & 公式编辑系统（v1.8.236：MD 正文 + PDF/笔记文本框归一化） ---------------- */
+function domToMarkdown(rootEl) {
+  if (!rootEl) return '';
+  const walkInline = node => {
+    if (!node) return '';
+    if (node.nodeType === 3) return node.nodeValue || '';
+    if (node.nodeType !== 1) return '';
+    const tag = node.tagName.toLowerCase();
+    if (node.classList && node.classList.contains('hx-math-chip')) {
+      const tex = (node.getAttribute('data-tex') || '').trim();
+      if (!tex) return '';
+      return node.getAttribute('data-disp') === '1' ? ('\n$$\n' + tex + '\n$$\n') : ('$' + tex + '$');
+    }
+    if (node.classList && node.classList.contains('md-rel-fig')) {
+      const src = node.getAttribute('data-md-src') || '';
+      const alt = node.getAttribute('data-md-alt') || (src.split(/[\\/]/).pop() || 'image');
+      return src ? ('\n![' + alt + '](' + src + ')\n') : '';
+    }
+    if (tag === 'img') {
+      const src = node.getAttribute('data-md-src') || node.getAttribute('src') || '';
+      const alt = node.getAttribute('alt') || 'image';
+      return src ? ('![' + alt + '](' + src + ')') : '';
+    }
+    if (tag === 'br') return '\n';
+    const inner = Array.from(node.childNodes).map(walkInline).join('');
+    if (tag === 'strong' || tag === 'b') return inner.trim() ? ('**' + inner + '**') : inner;
+    if (tag === 'em' || tag === 'i') return inner.trim() ? ('*' + inner + '*') : inner;
+    if (tag === 'del' || tag === 's') return inner.trim() ? ('~~' + inner + '~~') : inner;
+    if (tag === 'code') return '`' + inner + '`';
+    if (tag === 'a') { const href = node.getAttribute('href') || ''; return href ? ('[' + inner + '](' + href + ')') : inner; }
+    return inner;
+  };
+  const blocks = [];
+  const walkBlock = node => {
+    if (!node) return;
+    if (node.nodeType === 3) {
+      const t = (node.nodeValue || '').trim();
+      if (t) blocks.push(t);
+      return;
+    }
+    if (node.nodeType !== 1) return;
+    const tag = node.tagName.toLowerCase();
+    if (node.classList && node.classList.contains('hx-math-chip')) {
+      const tex = (node.getAttribute('data-tex') || '').trim();
+      if (tex) blocks.push(node.getAttribute('data-disp') === '1' ? ('$$\n' + tex + '\n$$') : ('$' + tex + '$'));
+      return;
+    }
+    if (node.classList && node.classList.contains('md-rel-fig')) {
+      const src = node.getAttribute('data-md-src') || '';
+      const alt = node.getAttribute('data-md-alt') || (src.split(/[\\/]/).pop() || 'image');
+      if (src) blocks.push('![' + alt + '](' + src + ')');
+      return;
+    }
+    if (/^h[1-6]$/.test(tag)) {
+      const lvl = +tag[1];
+      const txt = Array.from(node.childNodes).map(walkInline).join('').replace(/\n+/g, ' ').trim();
+      if (txt) blocks.push('#'.repeat(lvl) + ' ' + txt);
+      return;
+    }
+    if (tag === 'pre') {
+      const code = node.querySelector('code');
+      const cls = code ? (code.className.match(/language-(\w+)/) || [])[1] || '' : '';
+      blocks.push('```' + cls + '\n' + (code ? code.textContent : node.textContent).replace(/\n$/, '') + '\n```');
+      return;
+    }
+    if (tag === 'hr') { blocks.push('---'); return; }
+    if (tag === 'blockquote') {
+      const txt = Array.from(node.childNodes).map(walkInline).join('').trim();
+      if (txt) blocks.push(txt.split('\n').map(l => '> ' + l).join('\n'));
+      return;
+    }
+    if (tag === 'ul' || tag === 'ol') {
+      const lis = Array.from(node.children).filter(c => c.tagName.toLowerCase() === 'li');
+      const lines = lis.map((li, idx) => {
+        const txt = Array.from(li.childNodes).map(walkInline).join('').replace(/\n+/g, ' ').trim();
+        return (tag === 'ol' ? ((li.value || (idx + 1)) + '. ') : '- ') + txt;
+      });
+      if (lines.length) blocks.push(lines.join('\n'));
+      return;
+    }
+    if (tag === 'table') {
+      const rows = Array.from(node.querySelectorAll('tr')).map(tr =>
+        Array.from(tr.children).map(td => Array.from(td.childNodes).map(walkInline).join('').replace(/\n+/g, ' ').trim())
+      );
+      if (rows.length) {
+        const out = ['| ' + rows[0].join(' | ') + ' |', '| ' + rows[0].map(() => '---').join(' | ') + ' |'];
+        for (let r = 1; r < rows.length; r++) out.push('| ' + rows[r].join(' | ') + ' |');
+        blocks.push(out.join('\n'));
+      }
+      return;
+    }
+    if (tag === 'p' || tag === 'div') {
+      const hasChildBlocks = Array.from(node.children).some(c => /^(p|div|h[1-6]|ul|ol|pre|blockquote|table|figure|hr)$/i.test(c.tagName));
+      if (hasChildBlocks) { Array.from(node.childNodes).forEach(walkBlock); return; }
+      const txt = Array.from(node.childNodes).map(walkInline).join('').replace(/\n{3,}/g, '\n\n').trim();
+      if (txt) blocks.push(txt);
+      return;
+    }
+    const fallback = walkInline(node).trim();
+    if (fallback) blocks.push(fallback);
+  };
+  Array.from(rootEl.childNodes).forEach(walkBlock);
+  return blocks.join('\n\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+function makeMathChipEl(tex, isDisplay) {
+  const sp = document.createElement('span');
+  sp.className = 'hx-math-chip';
+  sp.setAttribute('data-tex', tex);
+  sp.setAttribute('data-disp', isDisplay ? '1' : '0');
+  sp.setAttribute('contenteditable', 'false');
+  let html = escapeHtml(tex);
+  if (window.katex) {
+    try { html = katex.renderToString(texFix(tex), { displayMode: !!isDisplay, throwOnError: false }); } catch (e) {}
+  }
+  sp.innerHTML = html;
+  return sp;
+}
 const MdInlineEdit = {
-  active: false, pageIdx: 0, ta: null, layer: null, saveTimer: null,
+  active: false, mode: 'md', rawMode: false,
+  pageIdx: 0, blk: null, hostEl: null, layer: null, ta: null,
+  saveTimer: null, savedRange: null, _barWired: false,
+  _wireBar() {
+    if (this._barWired) return;
+    const bar = $('hx-edit-bar'); if (!bar) return;
+    this._barWired = true;
+    bar.addEventListener('pointerdown', e => {
+      if (e.target && e.target.closest('button')) e.preventDefault(); // 保留编辑区光标与选区不丢失！
+    });
+    bar.addEventListener('click', async e => {
+      const btn = e.target && e.target.closest ? e.target.closest('[data-eb]') : null;
+      if (!btn || !this.active) return;
+      const act = btn.dataset.eb;
+      if (act === 'done') {
+        await this.exit();
+        if (state.tool === 'text') {
+          state.tool = 'hand';
+          if (state.engine) state.engine.setTool(engineTool());
+          syncToolbar();
+        }
+        return;
+      }
+      if (act === 'src') { await this.toggleRawMode(); return; }
+      if (this.rawMode) {
+        if (act === 'fx') this.openFormulaAtCaret(null);
+        else if (act === 'img') pickImage('block');
+        return;
+      }
+      this._captureRange();
+      if (act === 'b') { document.execCommand('bold'); this._scheduleSave(); }
+      else if (act === 'i') { document.execCommand('italic'); this._scheduleSave(); }
+      else if (act === 'ul') { document.execCommand('insertUnorderedList'); this._scheduleSave(); }
+      else if (act === 'h') {
+        const cur = (document.queryCommandValue('formatBlock') || '').toLowerCase().replace(/[<>]/g, '');
+        const next = cur === 'h1' ? 'h2' : cur === 'h2' ? 'h3' : cur === 'h3' ? 'p' : 'h1';
+        document.execCommand('formatBlock', false, next);
+        this._scheduleSave();
+      } else if (act === 'fx') {
+        this.openFormulaAtCaret(null);
+      } else if (act === 'img') {
+        pickImage('block');
+      }
+    });
+  },
+  _captureRange() {
+    try {
+      const sel = window.getSelection();
+      if (sel && sel.rangeCount > 0 && this.hostEl && this.hostEl.contains(sel.anchorNode)) {
+        this.savedRange = sel.getRangeAt(0).cloneRange();
+      }
+    } catch (e) {}
+  },
+  _restoreRange() {
+    if (!this.savedRange || !this.hostEl) return false;
+    try {
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(this.savedRange);
+      return true;
+    } catch (e) { return false; }
+  },
+  _showBar(on) {
+    const bar = $('hx-edit-bar'); if (!bar) return;
+    bar.hidden = !on;
+    const imgBtn = bar.querySelector('[data-eb="img"]');
+    if (imgBtn) imgBtn.hidden = (this.mode !== 'md');
+    const srcBtn = bar.querySelector('[data-eb="src"]');
+    if (srcBtn) srcBtn.classList.toggle('on', !!this.rawMode);
+    if (window.__syncNativeInk) window.__syncNativeInk();
+  },
+  syncPageHeight() {
+    if (!this.active || this.mode !== 'md' || !state.engine) return;
+    const en = state.engine, pi = this.pageIdx;
+    const pageEl = en.pageEls[pi];
+    const target = this.rawMode ? this.ta : this.hostEl;
+    if (!pageEl || !target) return;
+    const contentH = Math.max(220, (this.rawMode ? target.scrollHeight : target.scrollHeight) + 32);
+    if (Math.abs(contentH - (en.pageSizes[pi] ? en.pageSizes[pi].h : 0)) < 6) return;
+    pageEl.style.height = contentH + 'px';
+    if (en.pageSizes[pi]) en.pageSizes[pi].h = contentH;
+    let acc = 0;
+    en.pageTops = en.pageSizes.map(s => { const t = acc; acc += s.h + 3; return t; });
+    en.contentH = en.pageSizes.length ? en.pageTops[en.pageSizes.length - 1] + en.pageSizes[en.pageSizes.length - 1].h : 0;
+    en.stage.style.height = en.contentH + 'px';
+  },
+  _scheduleSave() {
+    this.syncPageHeight();
+    if (this.saveTimer) clearTimeout(this.saveTimer);
+    this.saveTimer = setTimeout(() => this.saveNow(), 600);
+  },
+  _attachRichEvents(el) {
+    el.addEventListener('input', () => this._scheduleSave());
+    el.addEventListener('keyup', () => this._captureRange());
+    el.addEventListener('pointerup', () => this._captureRange());
+    el.addEventListener('pointerdown', e => { e.stopPropagation(); });
+    el.addEventListener('touchstart', e => { e.stopPropagation(); }, { passive: true });
+    el.addEventListener('click', e => {
+      const chip = e.target && e.target.closest ? e.target.closest('.hx-math-chip') : null;
+      if (chip && el.contains(chip)) {
+        e.preventDefault(); e.stopPropagation();
+        this.openFormulaAtCaret(chip);
+        return;
+      }
+      const cap = e.target && e.target.closest ? e.target.closest('.md-rel-cap') : null;
+      if (cap && el.contains(cap)) {
+        e.preventDefault(); e.stopPropagation();
+        const fig = cap.closest('.md-rel-fig');
+        if (fig) this._editImageFig(fig);
+      }
+    });
+  },
+  _editImageFig(fig) {
+    const curSrc = fig.getAttribute('data-md-src') || '';
+    const zh = UI_LANG === 'zh';
+    showModal(zh ? '图片路径' : 'Image path',
+      `<div class="field"><input id="hx-img-path-inp" type="text" value="${escapeHtml(curSrc)}" style="width:100%;box-sizing:border-box"></div><p class="dev-hint" style="margin:6px 0 0;font-size:12px">${zh ? '从文档移除不会删除 image 文件夹中的原图。' : 'Removing only removes it from this note; image/ original stays.'}</p>`,
+      [
+        { label: zh ? '移出文档' : 'Remove', danger: true, onClick: () => { hideModal(); fig.remove(); this._scheduleSave(); } },
+        { label: zh ? '保存路径' : 'Save', primary: true, onClick: () => {
+          const nv = ($('hx-img-path-inp').value || '').trim();
+          hideModal();
+          if (!nv) return;
+          fig.setAttribute('data-md-src', nv);
+          const cap = fig.querySelector('.md-rel-cap'); if (cap) cap.textContent = nv;
+          const img = fig.querySelector('img.md-rel-img'); if (img) { img.setAttribute('data-md-src', nv); resolveMdImages(fig, state.doc); }
+          this._scheduleSave();
+        } }
+      ]);
+  },
+  openFormulaAtCaret(existingChip) {
+    this._captureRange();
+    const zh = UI_LANG === 'zh';
+    openTexEditor(null, null, {
+      initial: existingChip ? (existingChip.getAttribute('data-tex') || '') : '',
+      display: existingChip ? (existingChip.getAttribute('data-disp') === '1') : false,
+      allowDisplayToggle: true,
+      title: existingChip ? (zh ? '编辑公式' : 'Edit formula') : (zh ? '插入公式' : 'Insert formula'),
+      saveLabel: zh ? '确定' : 'Insert',
+      onSave: (tex, isDisp) => {
+        if (!tex) return;
+        if (this.rawMode && this.ta) {
+          const seg = isDisp ? ('\n$$\n' + tex + '\n$$\n') : ('$' + tex + '$');
+          const s = this.ta.selectionStart || this.ta.value.length, e = this.ta.selectionEnd || s;
+          this.ta.value = this.ta.value.slice(0, s) + seg + this.ta.value.slice(e);
+          this.ta.selectionStart = this.ta.selectionEnd = s + seg.length;
+          this._scheduleSave();
+          return;
+        }
+        const chip = makeMathChipEl(tex, isDisp);
+        if (existingChip && existingChip.isConnected) {
+          existingChip.replaceWith(chip);
+        } else if (this.hostEl) {
+          this.hostEl.focus();
+          if (!this._restoreRange()) {
+            const p = this.hostEl.lastElementChild || this.hostEl;
+            p.appendChild(chip);
+          } else {
+            const sel = window.getSelection();
+            const rng = sel.getRangeAt(0);
+            rng.deleteContents();
+            rng.insertNode(chip);
+            rng.setStartAfter(chip);
+            rng.collapse(true);
+            sel.removeAllRanges(); sel.addRange(rng);
+          }
+        }
+        this._scheduleSave();
+      }
+    });
+  },
+  insertImageFig(relPath, altName) {
+    if (!this.active) return false;
+    if (this.rawMode && this.ta) {
+      const snippet = '\n![' + (altName || 'image') + '](' + relPath + ')\n';
+      const s = this.ta.selectionStart || this.ta.value.length, e = this.ta.selectionEnd || s;
+      this.ta.value = this.ta.value.slice(0, s) + snippet + this.ta.value.slice(e);
+      this._scheduleSave();
+      return true;
+    }
+    if (!this.hostEl) return false;
+    const fig = document.createElement('figure');
+    fig.className = 'md-rel-fig';
+    fig.setAttribute('contenteditable', 'false');
+    fig.setAttribute('data-md-src', relPath);
+    fig.setAttribute('data-md-alt', altName || 'image');
+    fig.innerHTML = `<img class="md-rel-img" alt="${escapeHtml(altName || 'image')}" data-md-src="${escapeHtml(relPath)}"><figcaption class="md-rel-cap">${escapeHtml(relPath)}</figcaption>`;
+    this.hostEl.focus();
+    if (this._restoreRange()) {
+      const sel = window.getSelection();
+      const rng = sel.getRangeAt(0);
+      rng.collapse(false);
+      rng.insertNode(fig);
+      rng.setStartAfter(fig);
+      rng.collapse(true);
+      sel.removeAllRanges(); sel.addRange(rng);
+    } else {
+      this.hostEl.appendChild(fig);
+    }
+    resolveMdImages(fig, state.doc);
+    this._scheduleSave();
+    return true;
+  },
+  async toggleRawMode() {
+    if (!this.active) return;
+    await this.saveNow();
+    const curMd = this.currentMarkdown();
+    this.rawMode = !this.rawMode;
+    if (this.mode === 'md' && this.layer) {
+      if (this.rawMode) {
+        const ta = document.createElement('textarea');
+        ta.className = 'md-live-ed';
+        ta.value = curMd;
+        ta.spellcheck = false;
+        const fitTa = () => { ta.style.height = 'auto'; ta.style.height = Math.max(360, ta.scrollHeight + 24) + 'px'; this.syncPageHeight(); };
+        ta.addEventListener('input', () => { fitTa(); this._scheduleSave(); });
+        ta.addEventListener('pointerdown', e => e.stopPropagation());
+        ta.addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
+        this.layer.innerHTML = '';
+        this.layer.appendChild(ta);
+        this.ta = ta; this.hostEl = null;
+        fitTa();
+        setTimeout(() => { try { ta.focus(); } catch (e) {} }, 20);
+      } else {
+        this.layer.innerHTML = `<div class="md-body ${state.doc && state.doc.mdSplit ? 'md-pagetext' : ''}">${renderMd(curMd)}</div>`;
+        this.ta = null;
+        this.hostEl = this.layer.querySelector('.md-body');
+        if (this.hostEl) {
+          this.hostEl.classList.add('hx-editing');
+          this.hostEl.setAttribute('contenteditable', 'true');
+          resolveMdImages(this.hostEl, state.doc);
+          this._attachRichEvents(this.hostEl);
+          this.syncPageHeight();
+        }
+      }
+    } else if (this.mode === 'block' && this.hostEl) {
+      if (this.rawMode) {
+        const ta = document.createElement('textarea');
+        ta.className = 'md-live-ed';
+        ta.style.padding = '8px'; ta.style.minHeight = '80px';
+        ta.value = curMd;
+        ta.addEventListener('input', () => this._scheduleSave());
+        ta.addEventListener('pointerdown', e => e.stopPropagation());
+        this.hostEl.setAttribute('contenteditable', 'false');
+        this.hostEl.innerHTML = '';
+        this.hostEl.appendChild(ta);
+        this.ta = ta;
+        setTimeout(() => { try { ta.focus(); } catch (e) {} }, 20);
+      } else {
+        this.ta = null;
+        this.hostEl.innerHTML = renderMd(curMd);
+        this.hostEl.setAttribute('contenteditable', 'true');
+        this.hostEl.classList.add('hx-editing');
+        resolveMdImages(this.hostEl, state.doc);
+      }
+    }
+    this._showBar(true);
+  },
+  currentMarkdown() {
+    if (this.rawMode && this.ta) return this.ta.value;
+    if (this.hostEl) return domToMarkdown(this.hostEl);
+    return '';
+  },
   async enter() {
     const doc = state.doc, en = state.engine;
     if (!doc || doc.kind !== 'md' || !en) return;
-    if (this.active) return;
+    if (this.active) await this.exit();
+    this._wireBar();
     const pi = doc.mdSplit ? Math.max(0, Math.min(state.pages.length - 1, en.curPage || 0)) : 0;
     const pageEl = en.pageEls[pi];
     const layer = pageEl && pageEl.querySelector('.pdf-layer');
     if (!layer) return;
-    let initial = '';
-    if (doc.mdSplit && state.pages[pi]) {
-      initial = state.pages[pi].mdText || '';
-    } else {
-      initial = state._mdRaw || '';
-      if (!initial) { try { const rec = await Store.getFile(doc.id); if (rec && rec.blob) initial = await rec.blob.text(); } catch (e) {} }
+    let body = layer.querySelector('.md-body');
+    if (!body) {
+      const src = doc.mdSplit && state.pages[pi] ? (state.pages[pi].mdText || '') : (state._mdRaw || '');
+      layer.innerHTML = `<div class="md-body ${doc.mdSplit ? 'md-pagetext' : ''}">${renderMd(src)}</div>`;
+      body = layer.querySelector('.md-body');
+      resolveMdImages(body, doc);
     }
-    this.active = true; this.pageIdx = pi; this.layer = layer;
+    if (!body) return;
+    this.active = true; this.mode = 'md'; this.rawMode = false;
+    this.pageIdx = pi; this.blk = null; this.layer = layer; this.hostEl = body; this.ta = null; this.savedRange = null;
     layer.dataset.prevZ = layer.style.zIndex || '';
     layer.style.zIndex = '14';
     layer.style.pointerEvents = 'auto';
-    const wrap = document.createElement('div');
-    wrap.className = 'md-live-wrap';
-    const ta = document.createElement('textarea');
-    ta.className = 'md-live-ed';
-    ta.value = initial;
-    ta.spellcheck = false;
-    const autoH = () => {
-      ta.style.height = 'auto';
-      ta.style.height = Math.max(pageEl.offsetHeight || 600, ta.scrollHeight + 40) + 'px';
-    };
-    ta.addEventListener('input', () => {
-      autoH();
-      if (this.saveTimer) clearTimeout(this.saveTimer);
-      this.saveTimer = setTimeout(() => this.saveNow(), 700);
-    });
-    ta.addEventListener('pointerdown', e => e.stopPropagation());
-    ta.addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
-    ta.addEventListener('touchmove', e => e.stopPropagation(), { passive: true });
-    wrap.appendChild(ta);
-    layer.innerHTML = '';
-    layer.appendChild(wrap);
-    this.ta = ta;
-    autoH();
-    setTimeout(() => { try { ta.focus(); } catch (e) {} }, 30);
-    toast(UI_LANG === 'zh' ? '文本编辑模式：直接改字或长按复制，切回其他工具自动排版' : 'Text mode: edit or select/copy directly; switch tool to render');
+    body.classList.add('hx-editing');
+    body.setAttribute('contenteditable', 'true');
+    if (!body.innerHTML.trim()) body.innerHTML = '<p><br></p>';
+    this._attachRichEvents(body);
+    this._showBar(true);
+    this.syncPageHeight();
+    setTimeout(() => { try { body.focus(); } catch (e) {} }, 30);
+  },
+  enterBlock(blk, pageIdx) {
+    const en = state.engine;
+    if (!en || !blk) return false;
+    const bLayer = en.blockEls && en.blockEls[pageIdx];
+    const blkEl = bLayer && bLayer.querySelector(`.block[data-bid="${CSS.escape(blk.id)}"]`);
+    const txtEl = blkEl && blkEl.querySelector('.block-txt');
+    if (!txtEl) return false;
+    if (this.active) this.exit();
+    this._wireBar();
+    this.active = true; this.mode = 'block'; this.rawMode = false;
+    this.pageIdx = pageIdx; this.blk = blk; this.layer = null; this.hostEl = txtEl; this.ta = null; this.savedRange = null;
+    txtEl.classList.add('hx-editing');
+    txtEl.setAttribute('contenteditable', 'true');
+    if (!txtEl.innerHTML.trim()) txtEl.innerHTML = '<p><br></p>';
+    this._attachRichEvents(txtEl);
+    this._showBar(true);
+    setTimeout(() => { try { txtEl.focus(); } catch (e) {} }, 30);
+    return true;
   },
   async saveNow() {
-    if (!this.active || !this.ta || !state.doc || state.doc.kind !== 'md') return;
-    const doc = state.doc, val = this.ta.value;
+    if (!this.active || !state.doc) return;
+    const val = this.currentMarkdown();
+    if (this.mode === 'block' && this.blk && state.engine) {
+      state.engine.mutateBlock(this.pageIdx, this.blk.id, b => { b.text = val; }, false);
+      return;
+    }
+    const doc = state.doc;
+    if (doc.kind !== 'md') return;
     if (doc.mdSplit && state.pages[this.pageIdx]) {
       const p = state.pages[this.pageIdx];
       p.mdText = val; p.text = val;
-      p.mdPh = measureMdPage(val, p.mdPw || MD_W);
+      p.mdPh = Math.max(220, measureMdPage(val, p.mdPw || MD_W));
       await Store.putPage(p);
       const full = state.pages.map(x => x.mdText || '').join('\n/split ^^^\n');
       state._mdRaw = full;
@@ -6935,7 +7327,7 @@ const MdInlineEdit = {
       state._mdRaw = val;
       await Store.putFile(doc.id, new Blob([val], { type: 'text/markdown' }));
       const p0 = state.pages[0];
-      if (p0) { p0.mdH = measureMdHtml(renderMd(val)); await Store.putPage(p0); }
+      if (p0) { p0.mdH = Math.max(400, measureMdHtml(renderMd(val))); await Store.putPage(p0); }
     }
     doc.updatedAt = Date.now();
     await Store.putDoc(doc);
@@ -6944,14 +7336,41 @@ const MdInlineEdit = {
     if (!this.active) return;
     if (this.saveTimer) { clearTimeout(this.saveTimer); this.saveTimer = null; }
     await this.saveNow();
-    const layer = this.layer, doc = state.doc, en = state.engine;
-    const keepView = en ? { scale: en.scale, tx: en.tx, ty: en.ty } : null;
-    this.active = false; this.ta = null; this.layer = null;
+    const mode = this.mode, layer = this.layer, hostEl = this.hostEl, blk = this.blk, pi = this.pageIdx;
+    const doc = state.doc, en = state.engine;
+    this.active = false; this.ta = null; this.hostEl = null; this.layer = null; this.blk = null; this.rawMode = false; this.savedRange = null;
+    this._showBar(false);
+    if (hostEl) {
+      hostEl.classList.remove('hx-editing');
+      hostEl.removeAttribute('contenteditable');
+      try { hostEl.blur(); } catch (e) {}
+    }
     if (layer) { layer.style.zIndex = layer.dataset.prevZ || ''; layer.style.pointerEvents = ''; }
-    if (doc && doc.kind === 'md' && en) {
-      if (doc.mdSplit) fillMdTextPages();
-      else await fillMdLayer(doc);
-      if (keepView) { en.scale = keepView.scale; en.tx = keepView.tx; en.ty = keepView.ty; en.applyTransform(); }
+    if (mode === 'block' && blk && en) {
+      en.renderBlocks(pi);
+      return;
+    }
+    if (mode === 'md' && doc && doc.kind === 'md' && en) {
+      if (doc.mdSplit) {
+        const p = state.pages[pi];
+        if (layer && p) { layer.innerHTML = `<div class="md-body md-pagetext">${renderMd(p.mdText || '')}</div>`; resolveMdImages(layer, doc); }
+      } else if (layer) {
+        layer.innerHTML = `<div class="md-body">${renderMd(state._mdRaw || '')}</div>`;
+        resolveMdImages(layer, doc);
+      }
+      /* 仅温和同步页高与窗口，不再强塞软键盘弹起前的旧 tx/ty/scale，根治退出后放缩手感发飘 */
+      const pageEl = en.pageEls[pi];
+      const newBody = layer && layer.querySelector('.md-body');
+      if (pageEl && newBody) {
+        const h = Math.max(220, newBody.scrollHeight + 28);
+        pageEl.style.height = h + 'px';
+        if (en.pageSizes[pi]) en.pageSizes[pi].h = h;
+        let acc = 0;
+        en.pageTops = en.pageSizes.map(s => { const t = acc; acc += s.h + 3; return t; });
+        en.contentH = en.pageSizes.length ? en.pageTops[en.pageSizes.length - 1] + en.pageSizes[en.pageSizes.length - 1].h : 0;
+        en.stage.style.height = en.contentH + 'px';
+      }
+      setTimeout(() => { if (state.engine === en) { en._updatePageWindow(); en.applyTransform(); } }, 180);
     }
   }
 };
@@ -7448,7 +7867,7 @@ $('toolbar').querySelectorAll('.tool-btn[data-tool]').forEach(b => {
     const pos = state.engine._pagePos ? state.engine._pagePos(e) : null;
     if (!pos) return;
     const b = state.engine.insertBlockAt(pos.page, Math.max(12, pos.x - 140), Math.max(12, pos.y - 24), { type: 'text', text: '', w: 280, h: 110 });
-    if (b && typeof openTextEditor === 'function') setTimeout(() => openTextEditor(pos.page, b.id), 30);
+    if (b) setTimeout(() => { if (window.MdInlineEdit) MdInlineEdit.enterBlock(b, pos.page); else if (typeof openTextEditModal === 'function') openTextEditModal(b, pos.page); }, 40);
   }, true);
 })();
 /* 工具钮选中圆盘的前景色：按底色亮度决定图标用白还是深色（v1.8.49，标记 037/040） */
@@ -12117,7 +12536,7 @@ function setNativeInk(on) {
     const dwEl0 = $('doc-win');
     const dwFloat = !!(dwEl0 && dwEl0.classList.contains('pane-float'));
     const dwZ = dwFloat ? (parseInt(dwEl0.style.zIndex, 10) || 18) : 0;
-    for (const eid of ['strip-orb', 'strip', 'toolbar', 'layer-panel', 'zoom-badge', 'page-badge', 'rail', 'mark-btn', 'lasso-bar', 'block-bar', 'graph-panel', 'ai-panel', 'second-panel', 'third-panel', 'vocab-bar', 'mdsel-bar', 'mdsplit-bar', 'circle-preview']) {
+    for (const eid of ['strip-orb', 'strip', 'toolbar', 'layer-panel', 'zoom-badge', 'page-badge', 'rail', 'mark-btn', 'lasso-bar', 'block-bar', 'graph-panel', 'ai-panel', 'second-panel', 'third-panel', 'vocab-bar', 'mdsel-bar', 'mdsplit-bar', 'hx-edit-bar', 'circle-preview']) {
       const el = $(eid);
       if (el && !el.hidden) {
         if (eid === 'ai-panel' || eid === 'second-panel' || eid === 'third-panel') {
@@ -12204,6 +12623,12 @@ function setNativeInk(on) {
 })();
 
 const CHANGELOG = [
+  { v: '1.8.236', d: '2026-12-17', t: '所见即所得 MD/文本框归一化编辑 + 公式编辑器互通 + 图片路径条 + 修复重叠与放缩发飘', items: [
+    'MD 文本模式升级为所见即所得原地打字（不再满屏暴露 # 和 $），并与 PDF/笔记文本框共用同一套底部悬浮编辑条（H 标题 / B 加粗 / I 斜体 / 列表 / fx 公式 / 插图 / </> 源码应急 / ✓ 完成）。',
+    '公式编辑器 100% 保留原有结构/线性双模式与 4 页数学键盘，新增行内/独占居中切换；在 MD 或文本框内点 fx 插入公式胶囊，点已有公式直接带着原公式唤起编辑。',
+    '图片正下方常驻清晰路径条（如 ./image/pic1.png），编辑态点路径条可直接修改路径或移出文档（不动 image 原图）。',
+    '修复编辑变长时盖住下一页文字的重叠问题（实时同步撑大页高并下推后续页），修复退出文本编辑时偶现放缩手感怪异。'
+  ] },
   { v: '1.8.235', d: '2026-12-17', t: '修复 GitHub 更新下载 Connection reset（多线路自动切换 + APK 完整性校验）', items: [
     '在线更新下载增加直连失败自动切换多条国内加速线路（ghfast / gh-proxy / ghproxy），并校验 APK 文件头与大小防误下错误页。',
     '更新面板增加「浏览器下载」兜底按钮，并实时显示当前使用的下载线路。'

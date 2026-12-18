@@ -109,6 +109,18 @@
     <button id="mdsel-send" title="Send to Section B"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg></button>
     <button id="mdsel-close" title="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
   </div>
+  <div id="hx-edit-bar" hidden>
+    <button type="button" class="hx-eb-btn" data-eb="h" title="Heading">H</button>
+    <button type="button" class="hx-eb-btn" data-eb="b" title="Bold"><b>B</b></button>
+    <button type="button" class="hx-eb-btn" data-eb="i" title="Italic"><i>I</i></button>
+    <button type="button" class="hx-eb-btn" data-eb="ul" title="List"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2" fill="currentColor" stroke="none"/><circle cx="4.5" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="4.5" cy="18" r="1.2" fill="currentColor" stroke="none"/></svg></button>
+    <div class="hx-eb-sep"></div>
+    <button type="button" class="hx-eb-btn fx" data-eb="fx" title="Insert / Edit formula"><i>fx</i></button>
+    <button type="button" class="hx-eb-btn" data-eb="img" title="Insert image"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.5"/><path d="m20.5 15.5-4.5-4.5-6 6"/></svg></button>
+    <div class="hx-eb-sep"></div>
+    <button type="button" class="hx-eb-btn src" data-eb="src" title="Source">&lt;/&gt;</button>
+    <button type="button" class="hx-eb-btn done" data-eb="done" title="Done"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 9.8 17.3 19.5 7.2"/></svg></button>
+  </div>
   <div id="line-fan" hidden>
     <svg id="lf-plate" viewBox="0 0 104 180" width="104" height="180"><defs><linearGradient id="lf-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e5e7eb"/><stop offset="1" stop-color="#e5e7eb"/></linearGradient><clipPath id="lf-clip"><path id="lf-clip-p" d=""/></clipPath></defs><path id="lf-plate-p" d=""/><g clip-path="url(#lf-clip)"><g class="lf-sg" data-style="double"><path class="lf-slice" d=""/><g class="lf-ic" transform="translate(39.6,31) scale(0.833)" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9h16M4 15h16"/></g></g><g class="lf-sg" data-style="dash"><path class="lf-slice" d=""/><g class="lf-ic" transform="translate(60.2,61.6) scale(0.833)" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 12h16" stroke-dasharray="4.5 3.5"/></g></g><g class="lf-sg" data-style="wavy"><path class="lf-slice" d=""/><g class="lf-ic" transform="translate(60.2,98.4) scale(0.833)" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 12q4.5-6 9 0t9 0"/></g></g><g class="lf-sg" data-style="discard"><path class="lf-slice" d=""/><g class="lf-ic" transform="translate(39.6,129) scale(0.833)" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></g></g></g></svg>
     <svg id="lf-ring" viewBox="-100 -100 200 200" width="200" height="200" style="display:none"><circle cx="0" cy="0" r="92" fill="none" stroke="#1c1917" stroke-width="1.2" stroke-dasharray="5 6" opacity=".45"/><g id="lf-ticks" stroke="#1c1917" stroke-width="1.2" opacity=".55"></g></svg>
