@@ -1726,61 +1726,97 @@ public class MainActivity extends Activity {
                     if (!dir.isDirectory()) dir.mkdirs();
                     java.io.File tmp = new java.io.File(dir, safeName + ".tmp");
                     java.io.File dst = new java.io.File(dir, safeName);
+                    java.util.List<String[]> routes = new java.util.ArrayList<>();
+                    routes.add(new String[]{ "直连", urlStr });
+                    if (urlStr.startsWith("https://github.com/")) {
+                        routes.add(new String[]{ "加速线路 1", "https://ghfast.top/" + urlStr });
+                        routes.add(new String[]{ "加速线路 2", "https://gh-proxy.com/" + urlStr });
+                        routes.add(new String[]{ "加速线路 3", "https://ghproxy.net/" + urlStr });
+                    }
+                    String lastErr = "download failed";
+                    boolean ok = false;
                     try {
-                        updateEvt("downloading", 0, 0, 0, "");
-                        java.net.HttpURLConnection conn = null;
-                        String curUrl = urlStr;
-                        for (int hop = 0; hop < 8; hop++) {
-                            conn = (java.net.HttpURLConnection) new java.net.URL(curUrl).openConnection();
-                            conn.setInstanceFollowRedirects(false);
-                            conn.setConnectTimeout(15000);
-                            conn.setReadTimeout(30000);
-                            conn.setRequestProperty("User-Agent", "HelixSpace-Android");
-                            int code = conn.getResponseCode();
-                            if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
-                                String loc = conn.getHeaderField("Location");
-                                conn.disconnect();
-                                if (loc == null || loc.isEmpty()) throw new Exception("Empty redirect");
-                                curUrl = new java.net.URL(new java.net.URL(curUrl), loc).toString();
-                                continue;
-                            }
-                            if (code < 200 || code >= 300) throw new Exception("HTTP " + code);
-                            break;
-                        }
-                        if (conn == null) throw new Exception("No connection");
-                        long total = conn.getContentLengthLong();
-                        long done = 0;
-                        long lastPush = 0;
-                        byte[] buf = new byte[65536];
-                        try (java.io.InputStream is = conn.getInputStream();
-                             java.io.FileOutputStream fos = new java.io.FileOutputStream(tmp)) {
-                            int n;
-                            while ((n = is.read(buf)) > 0) {
-                                fos.write(buf, 0, n);
-                                done += n;
-                                long now = android.os.SystemClock.uptimeMillis();
-                                if (now - lastPush >= 120) {
-                                    lastPush = now;
-                                    int pct = total > 0 ? (int) Math.min(99, (done * 100L) / total) : -1;
-                                    updateEvt("downloading", pct, done, total, "");
+                        for (int ri = 0; ri < routes.size(); ri++) {
+                            String routeName = routes.get(ri)[0];
+                            String startUrl = routes.get(ri)[1];
+                            try {
+                                try { tmp.delete(); } catch (Throwable ignored) {}
+                                updateEvt("downloading", 0, 0, 0, routeName);
+                                java.net.HttpURLConnection conn = null;
+                                String curUrl = startUrl;
+                                for (int hop = 0; hop < 10; hop++) {
+                                    conn = (java.net.HttpURLConnection) new java.net.URL(curUrl).openConnection();
+                                    conn.setInstanceFollowRedirects(false);
+                                    conn.setConnectTimeout(15000);
+                                    conn.setReadTimeout(45000);
+                                    conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Android) HelixSpace/1.8");
+                                    conn.setRequestProperty("Accept", "application/octet-stream,*/*");
+                                    conn.setRequestProperty("Connection", "close");
+                                    int code = conn.getResponseCode();
+                                    if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                                        String loc = conn.getHeaderField("Location");
+                                        conn.disconnect();
+                                        if (loc == null || loc.isEmpty()) throw new Exception("Empty redirect");
+                                        curUrl = new java.net.URL(new java.net.URL(curUrl), loc).toString();
+                                        continue;
+                                    }
+                                    if (code < 200 || code >= 300) throw new Exception("HTTP " + code);
+                                    break;
                                 }
+                                if (conn == null) throw new Exception("No connection");
+                                long total = conn.getContentLengthLong();
+                                long done = 0;
+                                long lastPush = 0;
+                                byte[] buf = new byte[65536];
+                                boolean headOk = false;
+                                try (java.io.InputStream is = conn.getInputStream();
+                                     java.io.FileOutputStream fos = new java.io.FileOutputStream(tmp)) {
+                                    int n;
+                                    while ((n = is.read(buf)) > 0) {
+                                        if (done == 0 && n >= 2) {
+                                            headOk = (buf[0] == 0x50 && buf[1] == 0x4B); // ZIP/APK magic 'PK'
+                                            if (!headOk) throw new Exception("Not an APK response");
+                                        }
+                                        fos.write(buf, 0, n);
+                                        done += n;
+                                        long now = android.os.SystemClock.uptimeMillis();
+                                        if (now - lastPush >= 120) {
+                                            lastPush = now;
+                                            int pct = total > 0 ? (int) Math.min(99, (done * 100L) / total) : -1;
+                                            updateEvt("downloading", pct, done, total, routeName);
+                                        }
+                                    }
+                                    fos.getFD().sync();
+                                } finally {
+                                    conn.disconnect();
+                                }
+                                if (!headOk || done < 1024 * 1024) throw new Exception("Incomplete APK (" + done + "B)");
+                                if (!workAtomicReplace(tmp, dst)) throw new Exception("Save failed");
+                                pendingUpdateApk = safeName;
+                                ok = true;
+                                updateEvt("downloaded", 100, done, total > 0 ? total : done, routeName);
+                                runOnUiThread(() -> launchApkInstall(safeName));
+                                break;
+                            } catch (Throwable e) {
+                                lastErr = routeName + ": " + String.valueOf(e.getMessage());
+                                try { tmp.delete(); } catch (Throwable ignored) {}
                             }
-                            fos.getFD().sync();
-                        } finally {
-                            conn.disconnect();
                         }
-                        if (!workAtomicReplace(tmp, dst)) throw new Exception("Save failed");
-                        pendingUpdateApk = safeName;
-                        updateEvt("downloaded", 100, done, total > 0 ? total : done, "");
-                        runOnUiThread(() -> launchApkInstall(safeName));
-                    } catch (Throwable e) {
-                        try { tmp.delete(); } catch (Throwable ignored) {}
-                        updateEvt("error", 0, 0, 0, String.valueOf(e.getMessage()));
+                        if (!ok) updateEvt("error", 0, 0, 0, lastErr);
                     } finally {
                         updateBusy.set(false);
                     }
                 }).start();
                 return true;
+            }
+
+            @android.webkit.JavascriptInterface
+            public void openExternalUrl(final String urlStr) {
+                if (urlStr == null || !urlStr.startsWith("https://")) return;
+                runOnUiThread(() -> {
+                    try { startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(urlStr))); }
+                    catch (Throwable ignored) {}
+                });
             }
         }, "UpdateBridge");
 

@@ -1,7 +1,7 @@
 'use strict';
 /* UI 装配：文件库 + 文档视图 + 弹窗。引擎在 ink.js，存储在 store.js。 */
 const $ = id => document.getElementById(id);
-const APP_VER = '1.8.234';
+const APP_VER = '1.8.235';
 /* 错误日志：同步错误与未处理 Promise 拒绝都记下来，供诊断弹窗回传（v0.7.2 诊断版） */
 function pushErr(kind, msg, stack) {
   try {
@@ -689,7 +689,7 @@ function sampleGridDiag(grid, key) {
       const ri = cards[i].getBoundingClientRect();
       if (Math.abs(ri.left - r0.left) < 4 && ri.top > r0.top + 4) { second = 'nextRowTop=' + Math.round(ri.top) + ' prevBottom=' + Math.round(r0.bottom); overlap = ri.top < r0.bottom - 4; break; }
     }
-    const data = { homeV: 'v18234-mdtext', t: Date.now(), cols: getComputedStyle(grid).gridTemplateColumns, rows: getComputedStyle(grid).gridAutoRows, card0: Math.round(r0.width) + 'x' + Math.round(r0.height), second, overlap };
+    const data = { homeV: 'v18235-ghmirror', t: Date.now(), cols: getComputedStyle(grid).gridTemplateColumns, rows: getComputedStyle(grid).gridAutoRows, card0: Math.round(r0.width) + 'x' + Math.round(r0.height), second, overlap };
     localStorage.setItem(key, JSON.stringify(data));
     if (overlap) pushErr('selfcheck', 'Grid cards overlap (' + key + ')', 'card0=' + data.card0 + ' cols=' + data.cols + ' rows=' + data.rows + ' ' + second);
   } catch (e) {}
@@ -792,7 +792,7 @@ function renderDocs() {
       }
       const sub = sel => { const el = c0.querySelector(sel); if (!el) return '-'; const r = el.getBoundingClientRect(); return Math.round(r.width) + 'x' + Math.round(r.height); };
       const im = c0.querySelector('.dc-preview img');
-      const data = { homeV: 'v18234-mdtext', q: libQ ? 1 : 0, t: Date.now(), cols: getComputedStyle(grid).gridTemplateColumns, rows: getComputedStyle(grid).gridAutoRows, card0: Math.round(r0.width) + 'x' + Math.round(r0.height),
+      const data = { homeV: 'v18235-ghmirror', q: libQ ? 1 : 0, t: Date.now(), cols: getComputedStyle(grid).gridTemplateColumns, rows: getComputedStyle(grid).gridAutoRows, card0: Math.round(r0.width) + 'x' + Math.round(r0.height),
         aspect: c0cs.aspectRatio, container: c0cs.containerType, main: sub('.dc-main'), prev: sub('.dc-preview'),
         img: im ? ('nw=' + im.naturalWidth + 'x' + im.naturalHeight) : 'noimg', second, overlap };
       localStorage.setItem('notes.libdiag', JSON.stringify(data));
@@ -12204,6 +12204,10 @@ function setNativeInk(on) {
 })();
 
 const CHANGELOG = [
+  { v: '1.8.235', d: '2026-12-17', t: '修复 GitHub 更新下载 Connection reset（多线路自动切换 + APK 完整性校验）', items: [
+    '在线更新下载增加直连失败自动切换多条国内加速线路（ghfast / gh-proxy / ghproxy），并校验 APK 文件头与大小防误下错误页。',
+    '更新面板增加「浏览器下载」兜底按钮，并实时显示当前使用的下载线路。'
+  ] },
   { v: '1.8.234', d: '2026-12-17', t: '修复工具栏右侧溢出 + 文本工具（文本框/MD原地编辑）+ MD 相对路径图片与 image 资产夹', items: [
     '修复工具栏最右侧窗口切换按钮（#btn-winmode）溢出胶囊外的问题，将其收入可滚动轨道内部。',
     '工具栏新增「文本」工具：在 PDF / 笔记中点击画布直接插入文本框；在 MD 中原地切换为无边框纯文本编辑态（像改 txt 一样直接改字与长按复制，整合原 MD 复制钮）。',
@@ -13034,6 +13038,11 @@ const HelixUpdate = (() => {
     canInstall: () => { try { return !!(available() && bridge().canInstall()); } catch (e) { return false; } },
     openInstallSettings: () => { try { if (available()) bridge().openInstallSettings(); } catch (e) {} },
     installPending: () => { try { return !!(available() && bridge().installPending()); } catch (e) { return false; } },
+    openExternal: url => {
+      if (!url) return;
+      try { if (available() && bridge().openExternalUrl) { bridge().openExternalUrl(url); return; } } catch (e) {}
+      window.open(url, '_blank');
+    },
     download: (url, name) => {
       if (!url) return false;
       if (!available()) { window.open(url, '_blank'); return true; }
@@ -13166,6 +13175,7 @@ function openSettings(opts) {
         <div class="hx-work-btns">
           <button type="button" class="hx-work-btn" id="hx-upd-check">${zh ? '立即检查' : 'Check now'}</button>
           <button type="button" class="hx-work-btn primary" id="hx-upd-dl" hidden>${zh ? '下载并安装' : 'Download & Install'}</button>
+          <button type="button" class="hx-work-btn" id="hx-upd-ext" hidden>${zh ? '浏览器下载' : 'Open in Browser'}</button>
           <button type="button" class="hx-work-btn" id="hx-upd-perm" hidden>${zh ? '开启安装权限' : 'Allow Install'}</button>
           <button type="button" class="hx-work-btn primary" id="hx-upd-inst" hidden>${zh ? '继续安装' : 'Install Now'}</button>
         </div>
@@ -13326,7 +13336,7 @@ function openSettings(opts) {
   };
   const updInline = $('hx-upd-inline'), updChev = $('upd-chev'), updVal = $('hx-upd-val'), updStatus = $('hx-upd-status');
   const updNotes = $('hx-upd-notes'), updBarWrap = $('hx-upd-bar-wrap'), updBar = $('hx-upd-bar');
-  const updCheckBtn = $('hx-upd-check'), updDlBtn = $('hx-upd-dl'), updPermBtn = $('hx-upd-perm'), updInstBtn = $('hx-upd-inst');
+  const updCheckBtn = $('hx-upd-check'), updDlBtn = $('hx-upd-dl'), updExtBtn = $('hx-upd-ext'), updPermBtn = $('hx-upd-perm'), updInstBtn = $('hx-upd-inst');
   let curUpdInfo = HelixUpdate.cached();
   const renderUpdInfo = info => {
     if (!updStatus || !updStatus.isConnected) return;
@@ -13351,11 +13361,13 @@ function openSettings(opts) {
       updStatus.textContent = (zh ? '发现新版本 ' : 'New version ') + info.tag + mb;
       if (updNotes) { updNotes.hidden = !info.body; updNotes.textContent = info.body || ''; }
       if (updDlBtn) { updDlBtn.hidden = !info.apkUrl; updDlBtn.textContent = (zh ? '下载并安装 ' : 'Download ') + info.tag; updDlBtn.disabled = HelixUpdate.isDownloading(); }
+      if (updExtBtn) updExtBtn.hidden = !info.apkUrl;
     } else {
       if (updVal) { updVal.textContent = zh ? '已是最新' : 'Up to date'; updVal.classList.remove('has-new'); }
       updStatus.textContent = zh ? ('当前 v' + APP_VER + ' 已是最新版本（GitHub 最新：' + info.tag + '）') : ('v' + APP_VER + ' is up to date (latest: ' + info.tag + ')');
       if (updNotes) updNotes.hidden = true;
       if (updDlBtn) updDlBtn.hidden = true;
+      if (updExtBtn) updExtBtn.hidden = true;
     }
   };
   renderUpdInfo(curUpdInfo);
@@ -13373,7 +13385,8 @@ function openSettings(opts) {
       if (updBarWrap) updBarWrap.hidden = false;
       if (updBar && evt.pct >= 0) updBar.style.width = evt.pct + '%';
       const mb = evt.total > 0 ? (' (' + (evt.done / 1048576).toFixed(1) + '/' + (evt.total / 1048576).toFixed(1) + ' MB)') : '';
-      updStatus.textContent = (zh ? '正在下载安装包 ' : 'Downloading ') + (evt.pct >= 0 ? (evt.pct + '%') : '') + mb;
+      const rt = evt.msg ? ('[' + evt.msg + '] ') : '';
+      updStatus.textContent = rt + (zh ? '正在下载安装包 ' : 'Downloading ') + (evt.pct >= 0 ? (evt.pct + '%') : '') + mb;
       if (updDlBtn) updDlBtn.disabled = true;
     } else if (evt.state === 'need_perm') {
       if (updBarWrap) updBarWrap.hidden = false;
@@ -13408,6 +13421,10 @@ function openSettings(opts) {
     if (updBar) updBar.style.width = '2%';
     updDlBtn.disabled = true;
     HelixUpdate.download(curUpdInfo.apkUrl, curUpdInfo.apkName);
+  };
+  if (updExtBtn) updExtBtn.onclick = () => {
+    if (!curUpdInfo || !curUpdInfo.apkUrl) return;
+    HelixUpdate.openExternal(curUpdInfo.apkUrl);
   };
   if (updPermBtn) updPermBtn.onclick = () => HelixUpdate.openInstallSettings();
   if (updInstBtn) updInstBtn.onclick = () => { if (!HelixUpdate.installPending()) toast(zh ? '请重新下载安装包' : 'Please download again'); };
