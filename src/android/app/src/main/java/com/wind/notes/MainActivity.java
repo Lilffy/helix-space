@@ -1818,6 +1818,146 @@ public class MainActivity extends Activity {
                     catch (Throwable ignored) {}
                 });
             }
+
+            @android.webkit.JavascriptInterface
+            public void checkLatest(final String repo) {
+                if (repo == null || !repo.matches("[A-Za-z0-9._-]+/[A-Za-z0-9._-]+")) return;
+                new Thread(() -> {
+                    org.json.JSONObject out = new org.json.JSONObject();
+                    org.json.JSONArray attempts = new org.json.JSONArray();
+                    long tAll = android.os.SystemClock.uptimeMillis();
+                    try {
+                        String pHost = System.getProperty("https.proxyHost");
+                        if (pHost == null || pHost.isEmpty()) pHost = System.getProperty("http.proxyHost");
+                        String pPort = System.getProperty("https.proxyPort");
+                        if (pPort == null || pPort.isEmpty()) pPort = System.getProperty("http.proxyPort");
+                        out.put("proxy", (pHost != null && !pHost.isEmpty()) ? (pHost + ":" + (pPort == null ? "" : pPort)) : "none");
+                    } catch (Throwable ignored) {}
+
+                    String[][] apiRoutes = new String[][]{
+                        { "api-direct", "https://api.github.com/repos/" + repo + "/releases/latest" },
+                        { "api-ghfast", "https://ghfast.top/https://api.github.com/repos/" + repo + "/releases/latest" },
+                        { "api-ghproxy", "https://gh-proxy.com/https://api.github.com/repos/" + repo + "/releases/latest" }
+                    };
+                    boolean found = false;
+                    for (String[] rt : apiRoutes) {
+                        long t0 = android.os.SystemClock.uptimeMillis();
+                        org.json.JSONObject att = new org.json.JSONObject();
+                        try {
+                            att.put("route", rt[0]);
+                            java.net.HttpURLConnection conn = (java.net.HttpURLConnection) new java.net.URL(rt[1]).openConnection();
+                            conn.setConnectTimeout(10000);
+                            conn.setReadTimeout(12000);
+                            conn.setRequestProperty("User-Agent", "HelixSpace-Android");
+                            conn.setRequestProperty("Accept", "application/vnd.github+json");
+                            conn.setRequestProperty("Connection", "close");
+                            int code = conn.getResponseCode();
+                            att.put("code", code);
+                            att.put("ms", android.os.SystemClock.uptimeMillis() - t0);
+                            if (code >= 200 && code < 300) {
+                                java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+                                byte[] b = new byte[8192];
+                                try (java.io.InputStream is = conn.getInputStream()) {
+                                    int n;
+                                    while ((n = is.read(b)) > 0 && bos.size() < 262144) bos.write(b, 0, n);
+                                } finally { conn.disconnect(); }
+                                org.json.JSONObject j = new org.json.JSONObject(bos.toString("UTF-8"));
+                                String tag = j.optString("tag_name", "").trim();
+                                if (!tag.isEmpty()) {
+                                    String apkUrl = "", apkName = "";
+                                    long apkSize = 0;
+                                    org.json.JSONArray assets = j.optJSONArray("assets");
+                                    if (assets != null) {
+                                        for (int i = 0; i < assets.length(); i++) {
+                                            org.json.JSONObject a = assets.optJSONObject(i);
+                                            if (a != null && a.optString("name", "").toLowerCase().endsWith(".apk")) {
+                                                apkUrl = a.optString("browser_download_url", "");
+                                                apkName = a.optString("name", "");
+                                                apkSize = a.optLong("size", 0);
+                                                break;
+                                            }
+                                        }
+                                    }
+                                    out.put("ok", true);
+                                    out.put("route", rt[0]);
+                                    out.put("tag", tag);
+                                    out.put("title", j.optString("name", tag));
+                                    out.put("body", j.optString("body", "").trim());
+                                    out.put("apkUrl", apkUrl);
+                                    out.put("apkName", apkName.isEmpty() ? ("Helix-" + tag + ".apk") : apkName);
+                                    out.put("apkSize", apkSize);
+                                    out.put("htmlUrl", j.optString("html_url", "https://github.com/" + repo + "/releases/tag/" + tag));
+                                    found = true;
+                                } else {
+                                    att.put("err", "empty-tag");
+                                }
+                            } else {
+                                conn.disconnect();
+                                att.put("err", "HTTP " + code);
+                            }
+                        } catch (Throwable e) {
+                            try {
+                                att.put("ms", android.os.SystemClock.uptimeMillis() - t0);
+                                att.put("err", e.getClass().getSimpleName() + ":" + String.valueOf(e.getMessage()));
+                            } catch (Throwable ignored) {}
+                        }
+                        attempts.put(att);
+                        if (found) break;
+                    }
+                    // 兜底线路：GitHub Releases 网页 302 重定向（零 API 限流，不吃 60次/小时配额）
+                    if (!found) {
+                        long t0 = android.os.SystemClock.uptimeMillis();
+                        org.json.JSONObject att = new org.json.JSONObject();
+                        try {
+                            att.put("route", "web-redirect");
+                            java.net.HttpURLConnection conn = (java.net.HttpURLConnection) new java.net.URL("https://github.com/" + repo + "/releases/latest").openConnection();
+                            conn.setInstanceFollowRedirects(false);
+                            conn.setConnectTimeout(10000);
+                            conn.setReadTimeout(10000);
+                            conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Android) HelixSpace");
+                            conn.setRequestProperty("Connection", "close");
+                            int code = conn.getResponseCode();
+                            String loc = conn.getHeaderField("Location");
+                            conn.disconnect();
+                            att.put("code", code);
+                            att.put("ms", android.os.SystemClock.uptimeMillis() - t0);
+                            if (loc != null && loc.contains("/releases/tag/")) {
+                                String tag = loc.substring(loc.lastIndexOf("/releases/tag/") + 14).split("[?#]")[0].trim();
+                                if (!tag.isEmpty()) {
+                                    out.put("ok", true);
+                                    out.put("route", "web-redirect");
+                                    out.put("tag", tag);
+                                    out.put("title", "Helix Space " + tag);
+                                    out.put("body", "");
+                                    out.put("apkName", "Helix-" + tag + ".apk");
+                                    out.put("apkUrl", "https://github.com/" + repo + "/releases/download/" + tag + "/Helix-" + tag + ".apk");
+                                    out.put("apkSize", 0);
+                                    out.put("htmlUrl", "https://github.com/" + repo + "/releases/tag/" + tag);
+                                    found = true;
+                                }
+                            } else {
+                                att.put("err", "no-tag-loc:" + String.valueOf(loc));
+                            }
+                        } catch (Throwable e) {
+                            try {
+                                att.put("ms", android.os.SystemClock.uptimeMillis() - t0);
+                                att.put("err", e.getClass().getSimpleName() + ":" + String.valueOf(e.getMessage()));
+                            } catch (Throwable ignored) {}
+                        }
+                        attempts.put(att);
+                    }
+                    try {
+                        if (!found) {
+                            out.put("ok", false);
+                            out.put("err", "all-routes-failed");
+                        }
+                        out.put("ms", android.os.SystemClock.uptimeMillis() - tAll);
+                        out.put("attempts", attempts);
+                    } catch (Throwable ignored) {}
+                    final String js = "window.__onUpdateCheckResult&&window.__onUpdateCheckResult(" + out.toString() + ")";
+                    runOnUiThread(() -> { try { webView.evaluateJavascript(js, null); } catch (Throwable ignored) {} });
+                }).start();
+            }
         }, "UpdateBridge");
 
         webView.loadUrl("https://" + HOST + "/index.html");

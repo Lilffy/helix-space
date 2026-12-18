@@ -1,7 +1,7 @@
 'use strict';
 /* UI 装配：文件库 + 文档视图 + 弹窗。引擎在 ink.js，存储在 store.js。 */
 const $ = id => document.getElementById(id);
-const APP_VER = '1.8.238';
+const APP_VER = '1.8.239';
 /* 错误日志：同步错误与未处理 Promise 拒绝都记下来，供诊断弹窗回传（v0.7.2 诊断版） */
 function pushErr(kind, msg, stack) {
   try {
@@ -689,7 +689,7 @@ function sampleGridDiag(grid, key) {
       const ri = cards[i].getBoundingClientRect();
       if (Math.abs(ri.left - r0.left) < 4 && ri.top > r0.top + 4) { second = 'nextRowTop=' + Math.round(ri.top) + ' prevBottom=' + Math.round(r0.bottom); overlap = ri.top < r0.bottom - 4; break; }
     }
-    const data = { homeV: 'v18238-imgblk', t: Date.now(), cols: getComputedStyle(grid).gridTemplateColumns, rows: getComputedStyle(grid).gridAutoRows, card0: Math.round(r0.width) + 'x' + Math.round(r0.height), second, overlap };
+    const data = { homeV: 'v18239-upddiag', t: Date.now(), cols: getComputedStyle(grid).gridTemplateColumns, rows: getComputedStyle(grid).gridAutoRows, card0: Math.round(r0.width) + 'x' + Math.round(r0.height), second, overlap };
     localStorage.setItem(key, JSON.stringify(data));
     if (overlap) pushErr('selfcheck', 'Grid cards overlap (' + key + ')', 'card0=' + data.card0 + ' cols=' + data.cols + ' rows=' + data.rows + ' ' + second);
   } catch (e) {}
@@ -792,7 +792,7 @@ function renderDocs() {
       }
       const sub = sel => { const el = c0.querySelector(sel); if (!el) return '-'; const r = el.getBoundingClientRect(); return Math.round(r.width) + 'x' + Math.round(r.height); };
       const im = c0.querySelector('.dc-preview img');
-      const data = { homeV: 'v18238-imgblk', q: libQ ? 1 : 0, t: Date.now(), cols: getComputedStyle(grid).gridTemplateColumns, rows: getComputedStyle(grid).gridAutoRows, card0: Math.round(r0.width) + 'x' + Math.round(r0.height),
+      const data = { homeV: 'v18239-upddiag', q: libQ ? 1 : 0, t: Date.now(), cols: getComputedStyle(grid).gridTemplateColumns, rows: getComputedStyle(grid).gridAutoRows, card0: Math.round(r0.width) + 'x' + Math.round(r0.height),
         aspect: c0cs.aspectRatio, container: c0cs.containerType, main: sub('.dc-main'), prev: sub('.dc-preview'),
         img: im ? ('nw=' + im.naturalWidth + 'x' + im.naturalHeight) : 'noimg', second, overlap };
       localStorage.setItem('notes.libdiag', JSON.stringify(data));
@@ -12983,6 +12983,10 @@ function setNativeInk(on) {
 })();
 
 const CHANGELOG = [
+  { v: '1.8.239', d: '2026-12-17', t: '修复更新检查找不到新版本（原生多线路检测 + 零限流 302 兜底 + 诊断全链路记录）', items: [
+    '检查更新改为安卓原生多线路检测：依次尝试 GitHub API 直连、国内加速代理（ghfast / gh-proxy）以及零限流的 Releases 网页 302 重定向，彻底解决共享代理 403 限流或直连超时导致找不到新版本。',
+    '一键诊断新增 UpdateCheck 段，完整记录每次更新检查的代理状态、各线路 HTTP 状态码、耗时、报错以及最近下载事件，方便快速排查网络问题。'
+  ] },
   { v: '1.8.238', d: '2026-12-17', t: '修复 MD 图片路径修改后旧图残留且无法删除的问题', items: [
     '修复独立行图片被 <p> 包裹 <figure> 导致 HTML 拆分错位、块索引与源码行号偏移的问题。',
     '图片块的修改与删除增加按路径精确匹配兜底，修改路径立刻原地替换旧图，删除一键清除无残留。'
@@ -13759,11 +13763,13 @@ const HelixWork = (() => {
   }
   return { available, hasPerm, requestPerm, rootPath, lastMeta, isBusy, migrateAll };
 })();
-/* ---------------- GitHub Releases 在线检查与安装更新（v1.8.233） ---------------- */
+/* ---------------- GitHub Releases 在线检查与安装更新（v1.8.239：原生多线路检测 + 诊断记录） ---------------- */
 const HelixUpdate = (() => {
   const REPO = 'Lilffy/helix-space';
   const CACHE_KEY = 'notes.ghUpdateCache.v1';
-  let latestInfo = null, progListener = null, downloading = false;
+  let latestInfo = null, progListener = null, downloading = false, pendingCheck = null;
+  const diagRecs = [];
+  const pushDiag = rec => { diagRecs.push({ at: new Date().toISOString(), ...rec }); if (diagRecs.length > 8) diagRecs.shift(); };
   const bridge = () => (window.UpdateBridge || null);
   const available = () => !!(bridge() && typeof bridge().downloadAndInstall === 'function');
   function cmpVer(a, b) {
@@ -13781,26 +13787,67 @@ const HelixUpdate = (() => {
     try { const c = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); if (c && c.tag) latestInfo = c; } catch (e) {}
     return latestInfo;
   }
+  window.__onUpdateCheckResult = raw => {
+    if (!pendingCheck) return;
+    const { resolve, timer } = pendingCheck;
+    pendingCheck = null;
+    clearTimeout(timer);
+    resolve(raw);
+  };
+  async function checkNative() {
+    return new Promise(resolve => {
+      const timer = setTimeout(() => {
+        if (pendingCheck) { pendingCheck = null; resolve({ ok: false, err: 'native-timeout', attempts: [] }); }
+      }, 36000);
+      pendingCheck = { resolve, timer };
+      try { bridge().checkLatest(REPO); }
+      catch (e) { clearTimeout(timer); pendingCheck = null; resolve({ ok: false, err: String(e && e.message || e), attempts: [] }); }
+    });
+  }
   async function check(force) {
     const c = cached();
     if (!force && c && c.checkedAt && Date.now() - c.checkedAt < 6 * 3600 * 1000) return c;
+    if (available() && typeof bridge().checkLatest === 'function') {
+      const raw = await checkNative();
+      pushDiag({ type: 'check', ok: !!(raw && raw.ok), route: raw && raw.route || '', tag: raw && raw.tag || '', proxy: raw && raw.proxy || '', ms: raw && raw.ms || 0, err: raw && raw.err || '', attempts: raw && raw.attempts || [] });
+      if (!raw || !raw.ok) return { ok: false, err: (raw && raw.err) || 'check-failed', attempts: raw && raw.attempts || [] };
+      const tag = String(raw.tag || '').trim();
+      const info = {
+        ok: true, tag, ver: tag.replace(/^v/i, ''),
+        hasNew: cmpVer(tag, APP_VER) > 0,
+        route: raw.route || '',
+        title: String(raw.title || tag),
+        body: String(raw.body || '').trim(),
+        apkUrl: String(raw.apkUrl || ''),
+        apkName: String(raw.apkName || ('Helix-' + tag + '.apk')),
+        apkSize: raw.apkSize || 0,
+        htmlUrl: String(raw.htmlUrl || ('https://github.com/' + REPO + '/releases')),
+        checkedAt: Date.now()
+      };
+      latestInfo = info;
+      try { localStorage.setItem(CACHE_KEY, JSON.stringify(info)); } catch (e) {}
+      return info;
+    }
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), 12000);
+    const t0 = Date.now();
     try {
       const r = await fetch('https://api.github.com/repos/' + REPO + '/releases/latest', {
         headers: { Accept: 'application/vnd.github+json' },
         signal: ctrl.signal
       });
-      if (!r.ok) return { ok: false, err: 'HTTP ' + r.status };
+      if (!r.ok) {
+        pushDiag({ type: 'check-web', ok: false, code: r.status, ms: Date.now() - t0, err: 'HTTP ' + r.status });
+        return { ok: false, err: 'HTTP ' + r.status };
+      }
       const j = await r.json();
       const tag = String(j.tag_name || '').trim();
       const assets = Array.isArray(j.assets) ? j.assets : [];
       const apk = assets.find(a => /\.apk$/i.test(String(a.name || ''))) || null;
       const info = {
-        ok: true,
-        tag,
-        ver: tag.replace(/^v/i, ''),
+        ok: true, tag, ver: tag.replace(/^v/i, ''),
         hasNew: cmpVer(tag, APP_VER) > 0,
+        route: 'web-fetch',
         title: String(j.name || tag),
         body: String(j.body || '').trim(),
         apkUrl: apk ? String(apk.browser_download_url || '') : '',
@@ -13809,11 +13856,14 @@ const HelixUpdate = (() => {
         htmlUrl: String(j.html_url || ('https://github.com/' + REPO + '/releases')),
         checkedAt: Date.now()
       };
+      pushDiag({ type: 'check-web', ok: true, tag, ms: Date.now() - t0 });
       latestInfo = info;
       try { localStorage.setItem(CACHE_KEY, JSON.stringify(info)); } catch (e) {}
       return info;
     } catch (e) {
-      return { ok: false, err: e && e.name === 'AbortError' ? 'timeout' : String(e && e.message || e) };
+      const err = e && e.name === 'AbortError' ? 'timeout' : String(e && e.message || e);
+      pushDiag({ type: 'check-web', ok: false, ms: Date.now() - t0, err });
+      return { ok: false, err };
     } finally {
       clearTimeout(t);
     }
@@ -13821,12 +13871,16 @@ const HelixUpdate = (() => {
   window.__onUpdateProg = evt => {
     if (!evt) return;
     if (evt.state === 'downloading') downloading = true;
-    else if (evt.state === 'error' || evt.state === 'installing' || evt.state === 'need_perm') downloading = false;
+    else if (evt.state === 'error' || evt.state === 'installing' || evt.state === 'need_perm') {
+      downloading = false;
+      pushDiag({ type: 'dl', state: evt.state, pct: evt.pct, msg: evt.msg || '' });
+    }
     if (progListener) try { progListener(evt); } catch (e) {}
   };
   setTimeout(() => { check(false).catch(() => {}); }, 5000);
   return {
     REPO, available, cached, check,
+    diag: () => ({ appVer: APP_VER, avail: available(), hasNativeCheck: !!(available() && typeof bridge().checkLatest === 'function'), cached: cached() ? { tag: cached().tag, hasNew: cached().hasNew, route: cached().route || '' } : null, log: diagRecs }),
     isDownloading: () => downloading,
     setListener: fn => { progListener = fn; },
     canInstall: () => { try { return !!(available() && bridge().canInstall()); } catch (e) { return false; } },
@@ -14287,6 +14341,7 @@ function composeShareDiag() {
     const m = HelixWork.lastMeta();
     return 'avail=' + HelixWork.available() + ' perm=' + HelixWork.hasPerm() + (m ? ' migrated=' + m.docs + ' folders=' + m.folders + ' sidecars=' + m.sidecars + ' failed=' + m.failed : ' migrated=none');
   });
+  section('UpdateCheck', () => JSON.stringify(HelixUpdate.diag()));
   if (q.failed || window.__dbBlocked) warnings.push('check page writes / database');
   section('Previous zoom sample (before startup, not proof of crash)', () => window.__lastZoom || 'none');
   section('Native commit ms (JS only)', () => {
