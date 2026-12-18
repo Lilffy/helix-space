@@ -1,7 +1,7 @@
 'use strict';
 /* UI 装配：文件库 + 文档视图 + 弹窗。引擎在 ink.js，存储在 store.js。 */
 const $ = id => document.getElementById(id);
-const APP_VER = '1.8.237';
+const APP_VER = '1.8.238';
 /* 错误日志：同步错误与未处理 Promise 拒绝都记下来，供诊断弹窗回传（v0.7.2 诊断版） */
 function pushErr(kind, msg, stack) {
   try {
@@ -689,7 +689,7 @@ function sampleGridDiag(grid, key) {
       const ri = cards[i].getBoundingClientRect();
       if (Math.abs(ri.left - r0.left) < 4 && ri.top > r0.top + 4) { second = 'nextRowTop=' + Math.round(ri.top) + ' prevBottom=' + Math.round(r0.bottom); overlap = ri.top < r0.bottom - 4; break; }
     }
-    const data = { homeV: 'v18237-wpsblk', t: Date.now(), cols: getComputedStyle(grid).gridTemplateColumns, rows: getComputedStyle(grid).gridAutoRows, card0: Math.round(r0.width) + 'x' + Math.round(r0.height), second, overlap };
+    const data = { homeV: 'v18238-imgblk', t: Date.now(), cols: getComputedStyle(grid).gridTemplateColumns, rows: getComputedStyle(grid).gridAutoRows, card0: Math.round(r0.width) + 'x' + Math.round(r0.height), second, overlap };
     localStorage.setItem(key, JSON.stringify(data));
     if (overlap) pushErr('selfcheck', 'Grid cards overlap (' + key + ')', 'card0=' + data.card0 + ' cols=' + data.cols + ' rows=' + data.rows + ' ' + second);
   } catch (e) {}
@@ -792,7 +792,7 @@ function renderDocs() {
       }
       const sub = sel => { const el = c0.querySelector(sel); if (!el) return '-'; const r = el.getBoundingClientRect(); return Math.round(r.width) + 'x' + Math.round(r.height); };
       const im = c0.querySelector('.dc-preview img');
-      const data = { homeV: 'v18237-wpsblk', q: libQ ? 1 : 0, t: Date.now(), cols: getComputedStyle(grid).gridTemplateColumns, rows: getComputedStyle(grid).gridAutoRows, card0: Math.round(r0.width) + 'x' + Math.round(r0.height),
+      const data = { homeV: 'v18238-imgblk', q: libQ ? 1 : 0, t: Date.now(), cols: getComputedStyle(grid).gridTemplateColumns, rows: getComputedStyle(grid).gridAutoRows, card0: Math.round(r0.width) + 'x' + Math.round(r0.height),
         aspect: c0cs.aspectRatio, container: c0cs.containerType, main: sub('.dc-main'), prev: sub('.dc-preview'),
         img: im ? ('nw=' + im.naturalWidth + 'x' + im.naturalHeight) : 'noimg', second, overlap };
       localStorage.setItem('notes.libdiag', JSON.stringify(data));
@@ -5796,7 +5796,7 @@ function mdInline(s) {
     .replace(/`([^`]+)`/g, '<code>$1</code>')
     .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (m, alt, src) => {
       if (/^(https?:|data:|blob:)/i.test(src)) return `<img alt="${alt}" src="${src}">`;
-      return `<figure class="md-rel-fig" contenteditable="false" data-md-src="${src}" data-md-alt="${alt}"><img class="md-rel-img" alt="${alt}" data-md-src="${src}"><figcaption class="md-rel-cap">${src}</figcaption></figure>`;
+      return `<span class="md-rel-fig" contenteditable="false" data-md-src="${src}" data-md-alt="${alt}"><img class="md-rel-img" alt="${alt}" data-md-src="${src}"><span class="md-rel-cap">${src}</span></span>`;
     })
     .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a href="$2">$1</a>')
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
@@ -6154,6 +6154,17 @@ function renderMd(srcText) {
     if (!ln.trim()) { closeList(); flushPara(); i++; continue; }
     const soloM = ln.trim().match(/^\u0001M(\d+)\u0001$/);
     if (soloM && mathSegs[+soloM[1]] && mathSegs[+soloM[1]].display) { closeList(); flushPara(); html += ln.trim(); i++; continue; }
+    const soloImg = ln.trim().match(/^!\[([^\]]*)\]\(([^)\s]+)\)$/);
+    if (soloImg) {
+      closeList(); flushPara();
+      const alt = escapeHtml(soloImg[1] || 'image'), src = escapeHtml(soloImg[2]);
+      if (/^(https?:|data:|blob:)/i.test(soloImg[2])) {
+        html += `<p class="md-rel-p"><img alt="${alt}" src="${src}"></p>`;
+      } else {
+        html += `<figure class="md-rel-fig" contenteditable="false" data-md-src="${src}" data-md-alt="${alt}"><img class="md-rel-img" alt="${alt}" data-md-src="${src}"><figcaption class="md-rel-cap">${src}</figcaption></figure>`;
+      }
+      i++; continue;
+    }
     const bareImg = ln.trim().match(/^\.[\\/][^\s]+$/);
     if (bareImg) {
       closeList(); flushPara();
@@ -7045,6 +7056,28 @@ async function mdWritePageSource(doc, pageIdx, newText, pushHist, prevText) {
     }
   }
 }
+function mdReplaceImageSrc(pageSrc, blockIdx, curSrc, replacementLine) {
+  const lines = String(pageSrc || '').replace(/\r\n/g, '\n').split('\n');
+  const chunks = mdSourceChunks(pageSrc);
+  const cm = chunks.map && chunks.map[blockIdx];
+  if (cm) {
+    const seg = lines.slice(cm.start, cm.end + 1).join('\n');
+    if (!curSrc || seg.includes(curSrc)) {
+      const rep = replacementLine == null ? [] : [replacementLine];
+      lines.splice(cm.start, cm.end - cm.start + 1, ...rep);
+      return lines.join('\n').replace(/\n{3,}/g, '\n\n').replace(/^\n+|\n+$/g, '');
+    }
+  }
+  if (curSrc) {
+    const hitIdx = lines.findIndex(l => l.includes(curSrc));
+    if (hitIdx >= 0) {
+      const rep = replacementLine == null ? [] : [replacementLine];
+      lines.splice(hitIdx, 1, ...rep);
+      return lines.join('\n').replace(/\n{3,}/g, '\n\n').replace(/^\n+|\n+$/g, '');
+    }
+  }
+  return mdReplaceChunk(pageSrc, blockIdx, replacementLine);
+}
 function mdReplaceChunk(pageSrc, blockIdx, replacementChunk) {
   const chunks = mdSourceChunks(pageSrc);
   const cm = chunks.map && chunks.map[blockIdx];
@@ -7073,9 +7106,11 @@ const MdBlockSel = {
         return;
       }
       if (act === 'del') {
-        const pi = this.pageIdx, bi = this.blockIdx, doc = state.doc;
+        const pi = this.pageIdx, bi = this.blockIdx, el = this.blockEl, doc = state.doc;
+        const fig = el && (el.classList.contains('md-rel-fig') ? el : el.querySelector('.md-rel-fig'));
+        const curSrc = fig ? (fig.getAttribute('data-md-src') || '') : '';
         const prev = await mdPageSource(doc, pi);
-        const next = mdReplaceChunk(prev, bi, null);
+        const next = fig ? mdReplaceImageSrc(prev, bi, curSrc, null) : mdReplaceChunk(prev, bi, null);
         this.clear();
         if (next != null) {
           await mdWritePageSource(doc, pi, next, true, prev);
@@ -7155,8 +7190,8 @@ const MdBlockSel = {
       showModal(zh ? '编辑图片路径' : 'Edit image path',
         `<div class="field"><input id="hx-img-path-inp" type="text" value="${escapeHtml(curSrc)}" style="width:100%;box-sizing:border-box"></div><p class="dev-hint" style="margin:6px 0 0;font-size:12px">${zh ? '移出文档不会删除 image 文件夹中的原图（支持撤销）。' : 'Removing only removes from this note; image/ original stays.'}</p>`,
         [
-          { label: zh ? '移出文档' : 'Remove', danger: true, onClick: async () => { hideModal(); const next = mdReplaceChunk(prev, bi, null); if (next != null) await mdWritePageSource(doc, pi, next, true, prev); } },
-          { label: zh ? '保存' : 'Save', primary: true, onClick: async () => { const nv = ($('hx-img-path-inp').value || '').trim(); hideModal(); if (!nv) return; const next = mdReplaceChunk(prev, bi, '![' + curAlt + '](' + nv + ')'); if (next != null) await mdWritePageSource(doc, pi, next, true, prev); } }
+          { label: zh ? '移出文档' : 'Remove', danger: true, onClick: async () => { hideModal(); const next = mdReplaceImageSrc(prev, bi, curSrc, null); if (next != null) await mdWritePageSource(doc, pi, next, true, prev); } },
+          { label: zh ? '保存' : 'Save', primary: true, onClick: async () => { const nv = ($('hx-img-path-inp').value || '').trim(); hideModal(); if (!nv) return; const next = mdReplaceImageSrc(prev, bi, curSrc, '![' + curAlt + '](' + nv + ')'); if (next != null) await mdWritePageSource(doc, pi, next, true, prev); } }
         ]);
       return;
     }
@@ -12948,6 +12983,10 @@ function setNativeInk(on) {
 })();
 
 const CHANGELOG = [
+  { v: '1.8.238', d: '2026-12-17', t: '修复 MD 图片路径修改后旧图残留且无法删除的问题', items: [
+    '修复独立行图片被 <p> 包裹 <figure> 导致 HTML 拆分错位、块索引与源码行号偏移的问题。',
+    '图片块的修改与删除增加按路径精确匹配兜底，修改路径立刻原地替换旧图，删除一键清除无残留。'
+  ] },
   { v: '1.8.237', d: '2026-12-17', t: 'WPS 式单段点选精准编辑 + MD 撤销/重做适配 + 公式防炸源码与内置 Undo/Redo', items: [
     'MD 文本模式升级为 WPS 式「先点选单段、再精准编辑单块」：未选中时整页保持只读可滑可缩放；点任意段落浮出蓝框与轻操作条（编辑 / 复制 / 下方加段 / 删除），改哪段只替换该段源码，绝不误伤整篇。',
     'MD 正文修改（改段 / 删段 / 加段 / 改公式 / 改图片路径）全面接入工具栏 Undo / Redo 撤销与重做。',
