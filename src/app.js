@@ -1,7 +1,7 @@
 'use strict';
 /* UI 装配：文件库 + 文档视图 + 弹窗。引擎在 ink.js，存储在 store.js。 */
 const $ = id => document.getElementById(id);
-const APP_VER = '1.8.247';
+const APP_VER = '1.8.248';
 /* 错误日志：同步错误与未处理 Promise 拒绝都记下来，供诊断弹窗回传（v0.7.2 诊断版） */
 function pushErr(kind, msg, stack) {
   try {
@@ -691,7 +691,7 @@ function sampleGridDiag(grid, key) {
       const ri = cards[i].getBoundingClientRect();
       if (Math.abs(ri.left - r0.left) < 4 && ri.top > r0.top + 4) { second = 'nextRowTop=' + Math.round(ri.top) + ' prevBottom=' + Math.round(r0.bottom); overlap = ri.top < r0.bottom - 4; break; }
     }
-    const data = { homeV: 'v18247-mdinkplane', t: Date.now(), cols: getComputedStyle(grid).gridTemplateColumns, rows: getComputedStyle(grid).gridAutoRows, card0: Math.round(r0.width) + 'x' + Math.round(r0.height), second, overlap };
+    const data = { homeV: 'v18248-unhidlayer', t: Date.now(), cols: getComputedStyle(grid).gridTemplateColumns, rows: getComputedStyle(grid).gridAutoRows, card0: Math.round(r0.width) + 'x' + Math.round(r0.height), second, overlap };
     localStorage.setItem(key, JSON.stringify(data));
     if (overlap) pushErr('selfcheck', 'Grid cards overlap (' + key + ')', 'card0=' + data.card0 + ' cols=' + data.cols + ' rows=' + data.rows + ' ' + second);
   } catch (e) {}
@@ -794,7 +794,7 @@ function renderDocs() {
       }
       const sub = sel => { const el = c0.querySelector(sel); if (!el) return '-'; const r = el.getBoundingClientRect(); return Math.round(r.width) + 'x' + Math.round(r.height); };
       const im = c0.querySelector('.dc-preview img');
-      const data = { homeV: 'v18247-mdinkplane', q: libQ ? 1 : 0, t: Date.now(), cols: getComputedStyle(grid).gridTemplateColumns, rows: getComputedStyle(grid).gridAutoRows, card0: Math.round(r0.width) + 'x' + Math.round(r0.height),
+      const data = { homeV: 'v18248-unhidlayer', q: libQ ? 1 : 0, t: Date.now(), cols: getComputedStyle(grid).gridTemplateColumns, rows: getComputedStyle(grid).gridAutoRows, card0: Math.round(r0.width) + 'x' + Math.round(r0.height),
         aspect: c0cs.aspectRatio, container: c0cs.containerType, main: sub('.dc-main'), prev: sub('.dc-preview'),
         img: im ? ('nw=' + im.naturalWidth + 'x' + im.naturalHeight) : 'noimg', second, overlap };
       localStorage.setItem('notes.libdiag', JSON.stringify(data));
@@ -13102,6 +13102,10 @@ function setNativeInk(on) {
 })();
 
 const CHANGELOG = [
+  { v: '1.8.248', d: '2026-12-18', t: '修复在隐藏笔迹层落笔后，缩放/擦除/撤销触发整页重绘导致笔迹全部消失', items: [
+    '修复笔迹快速落定路径未校验图层可见性（visible !== false）的问题：在隐藏的笔迹层上落笔时自动取消隐藏并提示，避免新写笔迹在缩放、擦除或撤销触发整页重绘时瞬间全部消失。',
+    '诊断报告 Current 行新增各图层可见状态（layerVis）便于排查。'
+  ] },
   { v: '1.8.247', d: '2026-12-18', t: '修复含图片 MD 页擦一笔整页笔迹消失、图片旁写字消失及撤销不回显', items: [
     '修复含图片 MD 页异步加载图片撑高页面后，笔迹层 clipPath / viewBox 与可视页窗口（_winLo/_winHi）未同步更新的根因：syncMdPageHeightByEl 与 MD 文本编辑改高后立即同步 _updatePageWindow + _syncInkPlane。',
     '修复重开含图片 MD 页时 fillMdTextPages 在图未加载前误将已测页高压矮的问题。',
@@ -14486,7 +14490,7 @@ function composeShareDiag() {
   const p = e && e.pages[e.curPage];
   section('Current', () => 'docs=' + state.docs.length + ' folders=' + state.folders.length + ' kind=' + (state.doc?.kind || 'none') +
     (p ? ' page=' + (e.curPage + 1) + '/' + e.pages.length + ' scale=' + e.scale.toFixed(3) + ' strokes=' + p.strokes.length +
-    ' layers=' + (p.layers || []).length + ' mountedInkPages=' + (e.pages.length - e._suspended.size) + ' win=' + e._winLo + '-' + e._winHi : ' no active ink page'));
+    ' layers=' + (p.layers || []).length + ' layerVis=' + ((p.layers || []).map(l => l.id + ':' + (l.visible === false ? 0 : 1)).join(',')) + ' mountedInkPages=' + (e.pages.length - e._suspended.size) + ' win=' + e._winLo + '-' + e._winHi : ' no active ink page'));
   section('Pen at share', () => (penModeIsCap() ? 'capacitive' : 'stylus') + (e ? ' tool=' + e.tool + ' width=' + e.size +
     ' mode=' + (e.tool === 'highlighter' ? e.hlMode : e.penMode) + ' gamma=' + e.penGamma + ' stab=' + e.penStab : ''));
   section('Render', () => 'split=' + !!SP.open + '/' + !!SP2.open + (pdfCtx && state.doc?.id === pdfCtx.docId ?

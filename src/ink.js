@@ -3172,16 +3172,20 @@ class InkEngine {
         if ((!cancelled || ink.spts.length > 1) && allSegs.length) {
           if (allSegs.length === 1 && allSegs[0].page === ink.startPage) {
             // 单页笔迹：与旧版完全一致的同帧结算
-            const _actL = pageActiveLayer(this.pages[ink.page]);
+            const _ls = ensurePageLayers(this.pages[ink.page]);
+            let _actL = pageActiveLayer(this.pages[ink.page]);
+            if (!_actL || _actL.kind === 'base') _actL = _ls.find(l => l.id === pageDefaultInkId(this.pages[ink.page])) || _ls[_ls.length - 1];
+            let _unhid = false;
+            if (_actL && _actL.visible === false) { _actL.visible = true; _unhid = true; }
             const strokeObj = { id: 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
                                 tool: ink.tool, color: ink.tool === 'pen' ? this._inkColor() : this.color, width: this.size, pts: ink.pts, pf: this._penFeel(), layerId: _actL ? _actL.id : pageDefaultInkId(this.pages[ink.page]) };
             bakeGx(strokeObj);
             this.pages[ink.page].strokes.push(strokeObj);
-            const _ls = ensurePageLayers(this.pages[ink.page]);
-            const _isTop = _ls.length && _ls[_ls.length - 1].id === strokeObj.layerId;
+            const _topL = _ls.length ? _ls[_ls.length - 1] : null;
+            const _isTop = !!(_topL && _topL.id === strokeObj.layerId && _topL.kind !== 'base' && _topL.visible !== false);
             const _svgOut = strokeSvg(strokeObj);
-            try { const L = window.__settlePre; if (L && L.length) { const e0 = L[L.length - 1]; e0.svgLen = _svgOut.length; e0.branch = (temp && _svgOut && _isTop) ? 'temp' : 'render'; } } catch (e) {}
-            if (temp && _svgOut && _isTop) {
+            try { const L = window.__settlePre; if (L && L.length) { const e0 = L[L.length - 1]; e0.svgLen = _svgOut.length; e0.branch = (temp && _svgOut && _isTop && !_unhid) ? 'temp' : 'render'; } } catch (e) {}
+            if (temp && _svgOut && _isTop && !_unhid) {
               // 同帧原地把活笔迹换成成品（不删节点、不整页重绘），画面不断档
               temp.innerHTML = _svgOut;
               temp.setAttribute('class', 'committed-stroke');
@@ -3189,6 +3193,7 @@ class InkEngine {
               if (temp) temp.remove();
               this.renderPage(ink.page);
             }
+            if (_unhid && typeof toast === 'function') toast(typeof UI_LANG !== 'undefined' && UI_LANG === 'zh' ? '已自动显示当前页隐藏的笔迹层' : 'Unhid ink layer on this page');
             this._added(ink.page, [strokeObj]);
             if(strokeObj.width<.2||strokeObj.width*this.scale*(window.devicePixelRatio||1)<2)this._scheduleCoverage();
             ink._settled = true;
@@ -3443,16 +3448,22 @@ class InkEngine {
             + (useSr ? (' dL=' + (sr.left - calcL).toFixed(2) + ' dT=' + (sr.top - calcT).toFixed(2)) : ' noSr');
         } catch (e) {}
       }
-      const _nAct = pageActiveLayer(this.pages[startPage]);
+      const _nLs = ensurePageLayers(this.pages[startPage]);
+      let _nAct = pageActiveLayer(this.pages[startPage]);
+      if (!_nAct || _nAct.kind === 'base') _nAct = _nLs.find(l => l.id === pageDefaultInkId(this.pages[startPage])) || _nLs[_nLs.length - 1];
       trace.route = strokeObj.nd ? 'outline' : 'fallback';
-      strokeObj.layerId = frame.i === startPage && frame.layerId && this.pages[startPage].layers.some(l => l.id === frame.layerId)
+      const _pickId = frame.i === startPage && frame.layerId && _nLs.some(l => l.id === frame.layerId && l.kind !== 'base')
         ? frame.layerId : (_nAct ? _nAct.id : pageDefaultInkId(this.pages[startPage]));
+      const _pickL = _nLs.find(l => l.id === _pickId);
+      let _nUnhid = false;
+      if (_pickL && _pickL.visible === false) { _pickL.visible = true; _nUnhid = true; }
+      strokeObj.layerId = _pickId;
       bakeGx(strokeObj);
       this.pages[startPage].strokes.push(strokeObj);
       const svg = this.svgEls[startPage];
-      const _nLs = ensurePageLayers(this.pages[startPage]);
-      const _nIsTop = _nLs.length && _nLs[_nLs.length - 1].id === strokeObj.layerId;
-      if (svg && !this._suspended.has(startPage) && _nIsTop) {
+      const _nTop = _nLs.length ? _nLs[_nLs.length - 1] : null;
+      const _nIsTop = !!(_nTop && _nTop.id === strokeObj.layerId && _nTop.kind !== 'base' && _nTop.visible !== false);
+      if (svg && !this._suspended.has(startPage) && _nIsTop && !_nUnhid) {
         if (curTool === 'highlighter') {
           const u = strokeSvgHlUnder(strokeObj), o = strokeSvgHlOver(strokeObj);
           if (u) {
@@ -3479,6 +3490,7 @@ class InkEngine {
       } else {
         this.renderPage(startPage);
       }
+      if (_nUnhid && typeof toast === 'function') toast(typeof UI_LANG !== 'undefined' && UI_LANG === 'zh' ? '已自动显示当前页隐藏的笔迹层' : 'Unhid ink layer on this page');
       const tSnap = performance.now();
       this._added(startPage, [strokeObj]);
       if(width<.2||width*this.scale*(window.devicePixelRatio||1)<2)this._scheduleCoverage();
