@@ -207,6 +207,31 @@ public class MainActivity extends Activity {
                         return new WebResourceResponse("text/plain", "UTF-8",
                                 new java.io.ByteArrayInputStream(new byte[0]));
                     }
+                    if (path.startsWith("/workimg/")) {
+                        if (hasWorkPermission()) {
+                            try {
+                                String rawRel = java.net.URLDecoder.decode(path.substring("/workimg/".length()), "UTF-8");
+                                java.io.File f = workResolve(rawRel);
+                                if (f != null && !f.isFile()) {
+                                    String[] exts = new String[]{ ".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg" };
+                                    for (String ex : exts) {
+                                        java.io.File cand = workResolve(rawRel + ex);
+                                        if (cand != null && cand.isFile()) { f = cand; break; }
+                                    }
+                                }
+                                if (f != null && f.isFile()) {
+                                    String ln = f.getName().toLowerCase();
+                                    String mime = ln.endsWith(".png") ? "image/png"
+                                            : ln.endsWith(".webp") ? "image/webp"
+                                            : ln.endsWith(".gif") ? "image/gif"
+                                            : ln.endsWith(".svg") ? "image/svg+xml" : "image/jpeg";
+                                    return new WebResourceResponse(mime, null, new java.io.FileInputStream(f));
+                                }
+                            } catch (Throwable ignored) {}
+                        }
+                        return new WebResourceResponse("text/plain", "UTF-8",
+                                new java.io.ByteArrayInputStream(new byte[0]));
+                    }
                     if (path.startsWith("/proxy/")) {
                         // B 站外壳的媒体代理：token 换真实地址，带 Referer 转发（含 Range 分段）
                         String token = path.substring("/proxy/".length());

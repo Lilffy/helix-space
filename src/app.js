@@ -1,7 +1,7 @@
 'use strict';
 /* UI 装配：文件库 + 文档视图 + 弹窗。引擎在 ink.js，存储在 store.js。 */
 const $ = id => document.getElementById(id);
-const APP_VER = '1.8.233';
+const APP_VER = '1.8.234';
 /* 错误日志：同步错误与未处理 Promise 拒绝都记下来，供诊断弹窗回传（v0.7.2 诊断版） */
 function pushErr(kind, msg, stack) {
   try {
@@ -243,7 +243,8 @@ const state = {
 };
 /* UI 工具名 → 引擎工具名（橡皮二合一：partial=局部 / stroke=整笔） */
 const engineTool = () => state.tool === 'eraser'
-  ? (state.eraserMode === 'stroke' ? 'eraserStroke' : 'eraserPartial') : state.tool;
+  ? (state.eraserMode === 'stroke' ? 'eraserStroke' : 'eraserPartial')
+  : (state.tool === 'text' ? 'hand' : state.tool);
 function saveColorSlots() {
   try { localStorage.setItem('notes.colorSlots.v1', JSON.stringify(state.colorSlots)); } catch (e) {}
   try { localStorage.setItem('notes.favColors.v1', JSON.stringify(state.favColors)); } catch (e) {}
@@ -688,7 +689,7 @@ function sampleGridDiag(grid, key) {
       const ri = cards[i].getBoundingClientRect();
       if (Math.abs(ri.left - r0.left) < 4 && ri.top > r0.top + 4) { second = 'nextRowTop=' + Math.round(ri.top) + ' prevBottom=' + Math.round(r0.bottom); overlap = ri.top < r0.bottom - 4; break; }
     }
-    const data = { homeV: 'v18233-ghupd', t: Date.now(), cols: getComputedStyle(grid).gridTemplateColumns, rows: getComputedStyle(grid).gridAutoRows, card0: Math.round(r0.width) + 'x' + Math.round(r0.height), second, overlap };
+    const data = { homeV: 'v18234-mdtext', t: Date.now(), cols: getComputedStyle(grid).gridTemplateColumns, rows: getComputedStyle(grid).gridAutoRows, card0: Math.round(r0.width) + 'x' + Math.round(r0.height), second, overlap };
     localStorage.setItem(key, JSON.stringify(data));
     if (overlap) pushErr('selfcheck', 'Grid cards overlap (' + key + ')', 'card0=' + data.card0 + ' cols=' + data.cols + ' rows=' + data.rows + ' ' + second);
   } catch (e) {}
@@ -791,7 +792,7 @@ function renderDocs() {
       }
       const sub = sel => { const el = c0.querySelector(sel); if (!el) return '-'; const r = el.getBoundingClientRect(); return Math.round(r.width) + 'x' + Math.round(r.height); };
       const im = c0.querySelector('.dc-preview img');
-      const data = { homeV: 'v18233-ghupd', q: libQ ? 1 : 0, t: Date.now(), cols: getComputedStyle(grid).gridTemplateColumns, rows: getComputedStyle(grid).gridAutoRows, card0: Math.round(r0.width) + 'x' + Math.round(r0.height),
+      const data = { homeV: 'v18234-mdtext', q: libQ ? 1 : 0, t: Date.now(), cols: getComputedStyle(grid).gridTemplateColumns, rows: getComputedStyle(grid).gridAutoRows, card0: Math.round(r0.width) + 'x' + Math.round(r0.height),
         aspect: c0cs.aspectRatio, container: c0cs.containerType, main: sub('.dc-main'), prev: sub('.dc-preview'),
         img: im ? ('nw=' + im.naturalWidth + 'x' + im.naturalHeight) : 'noimg', second, overlap };
       localStorage.setItem('notes.libdiag', JSON.stringify(data));
@@ -4567,7 +4568,14 @@ $('img-input').addEventListener('change', async e => {
   if (isSvg) { const sz = await svgNaturalSize(f); natW = sz.w; natH = sz.h; }
   if (!natW) return;
   if (imgPickMode === 'block') {
-    state.engine.insertImageBlock(dataUrl, natW, natH);
+    const asset = await saveImageAssetForDoc(state.doc, dataUrl, natW, natH, f.name, isSvg);
+    if (state.doc && state.doc.kind === 'md' && asset) {
+      await insertMdImagePath(asset.relPath, asset.name);
+      toast(UI_LANG === 'zh' ? ('已存至 image 并插入 ' + asset.relPath) : ('Saved to image/ & inserted ' + asset.relPath));
+    } else {
+      state.engine.insertImageBlock(dataUrl, natW, natH);
+      if (asset) toast(UI_LANG === 'zh' ? ('已同步留存至 image/' + asset.name) : ('Saved copy to image/' + asset.name));
+    }
   } else if (imgPickMode === 'layer') {
     await addImageLayerToCurPage(dataUrl, natW, natH, f.name);
   } else if (imgPickMode === 'doc') {
@@ -5708,7 +5716,10 @@ const MD_W = 794;
 function mdInline(s) {
   return s
     .replace(/`([^`]+)`/g, '<code>$1</code>')
-    .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, '<img alt="$1" src="$2">')
+    .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (m, alt, src) => {
+      if (/^(https?:|data:|blob:)/i.test(src)) return `<img alt="${alt}" src="${src}">`;
+      return `<img class="md-rel-img" alt="${alt}" data-md-src="${src}">`;
+    })
     .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a href="$2">$1</a>')
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/(^|\W)\*([^*\n]+)\*/g, '$1<em>$2</em>')
@@ -6063,6 +6074,14 @@ function renderMd(srcText) {
     if (!ln.trim()) { closeList(); flushPara(); i++; continue; }
     const soloM = ln.trim().match(/^\u0001M(\d+)\u0001$/);
     if (soloM && mathSegs[+soloM[1]] && mathSegs[+soloM[1]].display) { closeList(); flushPara(); html += ln.trim(); i++; continue; }
+    const bareImg = ln.trim().match(/^\.[\\/][^\s]+$/);
+    if (bareImg) {
+      closeList(); flushPara();
+      const rawP = escapeHtml(bareImg[0]);
+      const baseAlt = escapeHtml(bareImg[0].split(/[\\/]/).pop() || 'image');
+      html += `<p class="md-rel-p"><img class="md-rel-img" alt="${baseAlt}" data-md-src="${rawP}"></p>`;
+      i++; continue;
+    }
     closeList();
     paraBuf.push(ln); i++;
   }
@@ -6673,13 +6692,281 @@ function measureMdPage(text, w) {
   mdPageMeasureEl.innerHTML = renderMd(text);
   return Math.max(200, mdPageMeasureEl.scrollHeight);
 }
+/* ---------------- MD 相对路径图片解析 + image 资产子目录（v1.8.234） ---------------- */
+function folderPathSegments(folderId) {
+  const segs = [];
+  const byId = new Map((state.folders || []).map(f => [f.id, f]));
+  let cur = folderId, guard = 0;
+  while (cur && byId.has(cur) && guard++ < 20) {
+    const f = byId.get(cur);
+    segs.unshift(f.name);
+    cur = f.parentId || null;
+  }
+  return segs;
+}
+async function ensureImageSubfolder(parentFolderId) {
+  const pid = parentFolderId || null;
+  let imgF = (state.folders || []).find(f => (f.parentId || null) === pid && String(f.name || '').toLowerCase() === 'image');
+  if (imgF) return imgF;
+  imgF = { id: Store.uid(), name: 'image', color: FOLDER_COLORS[2], parentId: pid, createdAt: Date.now() };
+  await Store.putFolder(imgF);
+  state.folders.push(imgF);
+  return imgF;
+}
+async function saveImageAssetForDoc(doc, dataUrl, natW, natH, fileName, isSvg) {
+  if (!doc) return null;
+  try {
+    const imgFolder = await ensureImageSubfolder(doc.folderId || null);
+    const existing = (state.docs || []).filter(d => d.folderId === imgFolder.id).map(d => String(d.title || '').toLowerCase());
+    let base = String(fileName || '').replace(/\.[^.]+$/, '').replace(/[\\/:*?"<>|\s]+/g, '_').trim();
+    if (!base) {
+      let n = 1;
+      while (existing.includes('pic' + n)) n++;
+      base = 'pic' + n;
+    } else if (existing.includes(base.toLowerCase())) {
+      let n = 2;
+      while (existing.includes((base + '_' + n).toLowerCase())) n++;
+      base = base + '_' + n;
+    }
+    const size = PAGE_SIZES.A4;
+    const w = size.w, h = Math.max(120, Math.round(size.w * (natH || 1) / (natW || 1)));
+    const imgDoc = {
+      id: Store.uid(), folderId: imgFolder.id, title: base,
+      kind: 'notebook', pic: true, svg: !!isSvg, pageSize: 'A4',
+      createdAt: Date.now(), updatedAt: Date.now(), pageCount: 1
+    };
+    const page = { id: Store.uid(), docId: imgDoc.id, idx: 0, template: 'blank', spacing: 36, strokes: [], blocks: [], imgSrc: dataUrl, imgW: w, imgH: h };
+    page.thumb = pageThumbSvg(page, { w, h });
+    imgDoc.thumb = page.thumb;
+    await Store.putDoc(imgDoc);
+    await Store.putPage(page);
+    await refreshLibrary();
+    if (window.HelixWork && HelixWork.hasPerm() && window.WorkBridge) {
+      try {
+        const dirSegs = folderPathSegments(doc.folderId || null);
+        const rel = dirSegs.concat(['image', base + (isSvg ? '.svg' : '.png')]).join('/');
+        const res = await fetch(dataUrl);
+        const blob = await res.blob();
+        const token = 'im_' + Date.now().toString(36);
+        if (WorkBridge.writeBegin(token, rel)) {
+          const u8 = new Uint8Array(await blob.arrayBuffer());
+          const CH = 384 * 1024;
+          for (let off = 0; off < u8.length; off += CH) {
+            const sl = u8.subarray(off, Math.min(off + CH, u8.length));
+            let bin = '';
+            for (let k = 0; k < sl.length; k += 0x8000) bin += String.fromCharCode.apply(null, sl.subarray(k, Math.min(k + 0x8000, sl.length)));
+            WorkBridge.writeChunk(token, btoa(bin));
+          }
+          WorkBridge.writeEnd(token);
+        }
+      } catch (e) {}
+    }
+    return { doc: imgDoc, name: base, relPath: './image/' + base + (isSvg ? '.svg' : '.png') };
+  } catch (e) {
+    return null;
+  }
+}
+function computeRelImagePath(fromFolderId, imgDoc) {
+  const fromSegs = folderPathSegments(fromFolderId || null);
+  const toSegs = folderPathSegments(imgDoc.folderId || null);
+  let i = 0;
+  while (i < fromSegs.length && i < toSegs.length && fromSegs[i] === toSegs[i]) i++;
+  const ups = fromSegs.slice(i).map(() => '..');
+  const downs = toSegs.slice(i);
+  const ext = imgDoc.svg ? '.svg' : '.png';
+  const parts = ups.concat(downs, [imgDoc.title + ext]);
+  return (ups.length ? '' : './') + parts.join('/');
+}
+async function resolveMdImageSrc(rawPath, doc) {
+  const norm = String(rawPath || '').trim().replace(/\\/g, '/').replace(/^\.\//, '');
+  if (!norm) return '';
+  const segs = norm.split('/').filter(Boolean);
+  if (!segs.length) return '';
+  const filePart = segs[segs.length - 1];
+  const fileNoExt = filePart.replace(/\.[^.]+$/, '').toLowerCase();
+  const fileExact = filePart.toLowerCase();
+  const dirSegs = segs.slice(0, -1);
+  const byId = new Map((state.folders || []).map(f => [f.id, f]));
+  const walkFolder = (startFid) => {
+    let cur = startFid || null;
+    for (const seg of dirSegs) {
+      if (seg === '..') { cur = (cur && byId.has(cur)) ? (byId.get(cur).parentId || null) : null; continue; }
+      if (seg === '.') continue;
+      const hit = (state.folders || []).find(f => (f.parentId || null) === cur && String(f.name || '').toLowerCase() === seg.toLowerCase());
+      if (!hit) return undefined;
+      cur = hit.id;
+    }
+    return cur;
+  };
+  let targetFid = walkFolder(doc ? doc.folderId : null);
+  if (targetFid === undefined && doc && doc.folderId) targetFid = walkFolder(null);
+  if (targetFid !== undefined) {
+    const matchDoc = (state.docs || []).find(d => (d.folderId || null) === targetFid && (d.pic || d.svg) && (String(d.title || '').toLowerCase() === fileNoExt || String(d.title || '').toLowerCase() === fileExact));
+    if (matchDoc) {
+      const pgs = await Store.listPages(matchDoc.id);
+      if (pgs && pgs[0]) {
+        if (pgs[0].imgSrc) return pgs[0].imgSrc;
+        if (pgs[0].layers) {
+          const il = pgs[0].layers.find(L => L.kind === 'image' && L.src);
+          if (il) return il.src;
+        }
+      }
+    }
+  }
+  if (window.HelixWork && HelixWork.hasPerm()) {
+    const baseSegs = folderPathSegments(doc ? doc.folderId : null);
+    const merged = baseSegs.slice();
+    for (const s of segs) {
+      if (s === '..') merged.pop();
+      else if (s !== '.') merged.push(s);
+    }
+    return 'https://notes.local/workimg/' + encodeURIComponent(merged.join('/'));
+  }
+  return '';
+}
+function resolveMdImages(container, doc) {
+  if (!container) return;
+  const imgs = container.querySelectorAll('img.md-rel-img[data-md-src]');
+  imgs.forEach(async img => {
+    const raw = img.getAttribute('data-md-src') || '';
+    const src = await resolveMdImageSrc(raw, doc || state.doc);
+    if (!img.isConnected) return;
+    if (src) {
+      img.src = src;
+      img.classList.remove('broken');
+    } else {
+      img.classList.add('broken');
+    }
+  });
+}
+async function insertMdImagePath(relPath, altName) {
+  const doc = state.doc;
+  if (!doc || doc.kind !== 'md') return;
+  const snippet = '\n![' + (altName || 'image') + '](' + relPath + ')\n';
+  if (window.MdInlineEdit && MdInlineEdit.active && MdInlineEdit.ta) {
+    const ta = MdInlineEdit.ta;
+    const s = ta.selectionStart || ta.value.length, e = ta.selectionEnd || s;
+    ta.value = ta.value.slice(0, s) + snippet + ta.value.slice(e);
+    ta.selectionStart = ta.selectionEnd = s + snippet.length;
+    await MdInlineEdit.saveNow();
+    return;
+  }
+  const en = state.engine;
+  const pi = en ? Math.max(0, Math.min((state.pages.length || 1) - 1, en.curPage || 0)) : 0;
+  if (doc.mdSplit && state.pages[pi]) {
+    const p = state.pages[pi];
+    p.mdText = (p.mdText || '') + snippet;
+    p.text = p.mdText;
+    p.mdPh = measureMdPage(p.mdText, p.mdPw || MD_W);
+    await Store.putPage(p);
+    const full = state.pages.map(x => x.mdText || '').join('\n/split ^^^\n');
+    state._mdRaw = full;
+    await Store.putFile(doc.id, new Blob([full], { type: 'text/markdown' }));
+    fillMdTextPages();
+  } else {
+    let raw = state._mdRaw || '';
+    try { const rec = await Store.getFile(doc.id); if (rec && rec.blob) raw = await rec.blob.text(); } catch (e) {}
+    const next = raw + snippet;
+    state._mdRaw = next;
+    await Store.putFile(doc.id, new Blob([next], { type: 'text/markdown' }));
+    await fillMdLayer(doc);
+  }
+}
+/* ---------------- MD 原地源码编辑器（v1.8.234：工具栏「文本」工具直改，无需弹窗） ---------------- */
+const MdInlineEdit = {
+  active: false, pageIdx: 0, ta: null, layer: null, saveTimer: null,
+  async enter() {
+    const doc = state.doc, en = state.engine;
+    if (!doc || doc.kind !== 'md' || !en) return;
+    if (this.active) return;
+    const pi = doc.mdSplit ? Math.max(0, Math.min(state.pages.length - 1, en.curPage || 0)) : 0;
+    const pageEl = en.pageEls[pi];
+    const layer = pageEl && pageEl.querySelector('.pdf-layer');
+    if (!layer) return;
+    let initial = '';
+    if (doc.mdSplit && state.pages[pi]) {
+      initial = state.pages[pi].mdText || '';
+    } else {
+      initial = state._mdRaw || '';
+      if (!initial) { try { const rec = await Store.getFile(doc.id); if (rec && rec.blob) initial = await rec.blob.text(); } catch (e) {} }
+    }
+    this.active = true; this.pageIdx = pi; this.layer = layer;
+    layer.dataset.prevZ = layer.style.zIndex || '';
+    layer.style.zIndex = '14';
+    layer.style.pointerEvents = 'auto';
+    const wrap = document.createElement('div');
+    wrap.className = 'md-live-wrap';
+    const ta = document.createElement('textarea');
+    ta.className = 'md-live-ed';
+    ta.value = initial;
+    ta.spellcheck = false;
+    const autoH = () => {
+      ta.style.height = 'auto';
+      ta.style.height = Math.max(pageEl.offsetHeight || 600, ta.scrollHeight + 40) + 'px';
+    };
+    ta.addEventListener('input', () => {
+      autoH();
+      if (this.saveTimer) clearTimeout(this.saveTimer);
+      this.saveTimer = setTimeout(() => this.saveNow(), 700);
+    });
+    ta.addEventListener('pointerdown', e => e.stopPropagation());
+    ta.addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
+    ta.addEventListener('touchmove', e => e.stopPropagation(), { passive: true });
+    wrap.appendChild(ta);
+    layer.innerHTML = '';
+    layer.appendChild(wrap);
+    this.ta = ta;
+    autoH();
+    setTimeout(() => { try { ta.focus(); } catch (e) {} }, 30);
+    toast(UI_LANG === 'zh' ? '文本编辑模式：直接改字或长按复制，切回其他工具自动排版' : 'Text mode: edit or select/copy directly; switch tool to render');
+  },
+  async saveNow() {
+    if (!this.active || !this.ta || !state.doc || state.doc.kind !== 'md') return;
+    const doc = state.doc, val = this.ta.value;
+    if (doc.mdSplit && state.pages[this.pageIdx]) {
+      const p = state.pages[this.pageIdx];
+      p.mdText = val; p.text = val;
+      p.mdPh = measureMdPage(val, p.mdPw || MD_W);
+      await Store.putPage(p);
+      const full = state.pages.map(x => x.mdText || '').join('\n/split ^^^\n');
+      state._mdRaw = full;
+      await Store.putFile(doc.id, new Blob([full], { type: 'text/markdown' }));
+    } else {
+      state._mdRaw = val;
+      await Store.putFile(doc.id, new Blob([val], { type: 'text/markdown' }));
+      const p0 = state.pages[0];
+      if (p0) { p0.mdH = measureMdHtml(renderMd(val)); await Store.putPage(p0); }
+    }
+    doc.updatedAt = Date.now();
+    await Store.putDoc(doc);
+  },
+  async exit() {
+    if (!this.active) return;
+    if (this.saveTimer) { clearTimeout(this.saveTimer); this.saveTimer = null; }
+    await this.saveNow();
+    const layer = this.layer, doc = state.doc, en = state.engine;
+    const keepView = en ? { scale: en.scale, tx: en.tx, ty: en.ty } : null;
+    this.active = false; this.ta = null; this.layer = null;
+    if (layer) { layer.style.zIndex = layer.dataset.prevZ || ''; layer.style.pointerEvents = ''; }
+    if (doc && doc.kind === 'md' && en) {
+      if (doc.mdSplit) fillMdTextPages();
+      else await fillMdLayer(doc);
+      if (keepView) { en.scale = keepView.scale; en.tx = keepView.tx; en.ty = keepView.ty; en.applyTransform(); }
+    }
+  }
+};
+window.MdInlineEdit = MdInlineEdit;
+
 function fillMdTextPages() {
   if (!state.engine) return;
   let needRefit = false;
   state.pages.forEach((p, i) => {
     if (!p.mdText) return;
     const layer = state.engine.pageEls[i] && state.engine.pageEls[i].querySelector('.pdf-layer');
-    if (layer) layer.innerHTML = `<div class="md-body md-pagetext">${renderMd(p.mdText)}</div>`;
+    if (layer) {
+      layer.innerHTML = `<div class="md-body md-pagetext">${renderMd(p.mdText)}</div>`;
+      resolveMdImages(layer, state.doc);
+    }
     // 高度自愈：旧追加页没实测高、或字体加载后高度漂移 → 修正并重排一次
     if (!state._mdRefit) {
       const ps = state.engine.pageSizes[i];
@@ -6697,7 +6984,10 @@ function fillMdTextPages() {
     state.pages.forEach((p, i) => {
       if (!p.mdText) return;
       const layer = state.engine.pageEls[i] && state.engine.pageEls[i].querySelector('.pdf-layer');
-      if (layer) layer.innerHTML = `<div class="md-body md-pagetext">${renderMd(p.mdText)}</div>`;
+      if (layer) {
+        layer.innerHTML = `<div class="md-body md-pagetext">${renderMd(p.mdText)}</div>`;
+        resolveMdImages(layer, state.doc);
+      }
     });
   }
 }
@@ -6736,7 +7026,7 @@ async function buildMdSplit(doc, manual) {
   pages.sort((a, b) => a.idx - b.idx);
   doc.mdSplit = 1; doc.updatedAt = Date.now();
   await Store.putDoc(doc);
-  state._mdRefit = false;
+  state._mdRefit = true;
   state.engine.setDocument(doc, pages);
   fillMdTextPages();
   if (keepView && en) {
@@ -6769,6 +7059,7 @@ async function fillMdLayer(doc) {
     const layer = state.engine.pageEls[0] && state.engine.pageEls[0].querySelector('.pdf-layer');
     if (!layer) return;
     layer.innerHTML = `<div class="md-body">${html}</div>`;
+    resolveMdImages(layer, doc);
     const page = state.pages[0];
     const realH = layer.firstChild ? layer.firstChild.scrollHeight : 0;
     if (page && realH && Math.abs(realH - (page.mdH || 0)) > 4) {
@@ -6777,7 +7068,7 @@ async function fillMdLayer(doc) {
       if (!state.doc || state.doc.id !== doc.id) return;
       state.engine.setDocument(state.doc, state.pages);
       const layer2 = state.engine.pageEls[0] && state.engine.pageEls[0].querySelector('.pdf-layer');
-      if (layer2) layer2.innerHTML = `<div class="md-body">${html}</div>`;
+      if (layer2) { layer2.innerHTML = `<div class="md-body">${html}</div>`; resolveMdImages(layer2, doc); }
       fillMdTextPages();
     }
   } catch (e) {}
@@ -7122,6 +7413,14 @@ $('toolbar').querySelectorAll('.tool-btn[data-tool]').forEach(b => {
     }
     closeToolPop();
     closeWheel();
+    if (t === 'text' && state.tool === 'text' && window.MdInlineEdit && MdInlineEdit.active) {
+      MdInlineEdit.exit();
+      state.tool = 'hand';
+      if (state.engine) state.engine.setTool(engineTool());
+      syncToolbar();
+      return;
+    }
+    if (t !== 'text' && window.MdInlineEdit && MdInlineEdit.active) MdInlineEdit.exit();
     state.tool = t;
     if (state.engine) {
       state.engine.setTool(engineTool());
@@ -7129,8 +7428,29 @@ $('toolbar').querySelectorAll('.tool-btn[data-tool]').forEach(b => {
       if (state.tool !== 'lasso') { state.engine.lassoClear(); CIRCLE.active = false; BAR.ink = false; syncBar(); }
     }
     syncToolbar();
+    if (t === 'text' && state.doc && state.doc.kind === 'md' && window.MdInlineEdit) MdInlineEdit.enter();
   };
 });
+/* 文本工具在 PDF / 笔记中：点击画布直接插入可编辑文本框（v1.8.234） */
+(function wireTextToolTap() {
+  const sw = $('stage-wrap'); if (!sw) return;
+  let sx = 0, sy = 0, pid = null;
+  sw.addEventListener('pointerdown', e => {
+    if (state.tool !== 'text' || !state.doc || state.doc.kind === 'md') return;
+    if (e.target && e.target.closest && e.target.closest('.block, .md-live-ed, button, input, textarea')) return;
+    pid = e.pointerId; sx = e.clientX; sy = e.clientY;
+  }, true);
+  sw.addEventListener('pointerup', e => {
+    if (pid !== e.pointerId) return;
+    pid = null;
+    if (state.tool !== 'text' || !state.doc || state.doc.kind === 'md' || !state.engine) return;
+    if (Math.hypot(e.clientX - sx, e.clientY - sy) > 10) return;
+    const pos = state.engine._pagePos ? state.engine._pagePos(e) : null;
+    if (!pos) return;
+    const b = state.engine.insertBlockAt(pos.page, Math.max(12, pos.x - 140), Math.max(12, pos.y - 24), { type: 'text', text: '', w: 280, h: 110 });
+    if (b && typeof openTextEditor === 'function') setTimeout(() => openTextEditor(pos.page, b.id), 30);
+  }, true);
+})();
 /* 工具钮选中圆盘的前景色：按底色亮度决定图标用白还是深色（v1.8.49，标记 037/040） */
 function ticFor(c) { const m = /^#?([0-9a-f]{6})$/i.exec(String(c || '')); if (!m) return '#ffffff'; const n = parseInt(m[1], 16); const lum = 0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255); return lum > 150 ? '#292524' : '#ffffff'; }
 function syncStampBtn() {
@@ -7151,7 +7471,7 @@ function syncStampBtn() {
 }
 function syncToolbar() {
   $('toolbar').querySelectorAll('.tool-btn[data-tool]').forEach(b => b.classList.toggle('active', b.dataset.tool === state.tool));
-  const _cm = $('btn-copy-md'); if (_cm) _cm.style.display = (state.doc && (state.doc.kind === 'md' || state.doc.kind === 'docx')) ? '' : 'none'; /* MD/Docx：复制文本钮 */
+  const _cm = $('btn-copy-md'); if (_cm) _cm.style.display = (state.doc && state.doc.kind === 'docx') ? '' : 'none'; /* MD 复制已整合进「文本」工具原地编辑 */
   if (window.MdSel && MdSel.active) MdSel.exit();
   if (window.SplitMode && SplitMode.active) SplitMode.exit();
   if (window.ViewLock) ViewLock.apply();
@@ -11884,6 +12204,11 @@ function setNativeInk(on) {
 })();
 
 const CHANGELOG = [
+  { v: '1.8.234', d: '2026-12-17', t: '修复工具栏右侧溢出 + 文本工具（文本框/MD原地编辑）+ MD 相对路径图片与 image 资产夹', items: [
+    '修复工具栏最右侧窗口切换按钮（#btn-winmode）溢出胶囊外的问题，将其收入可滚动轨道内部。',
+    '工具栏新增「文本」工具：在 PDF / 笔记中点击画布直接插入文本框；在 MD 中原地切换为无边框纯文本编辑态（像改 txt 一样直接改字与长按复制，整合原 MD 复制钮）。',
+    'MD 支持相对路径图片渲染（兼容 ![](./image/pic1.png) 与 .\\复习\\pic1），插图自动留存到当前文件夹下的 image 子目录（删图不删原件、分页不丢失），并支持直接从文件树 image 文件夹拖图再次插入当前文档。'
+  ] },
   { v: '1.8.233', d: '2026-12-17', t: '接入 GitHub Releases 在线检查更新与一键下载安装', items: [
     '在设置抽屉新增「检查更新」原位折叠入口，直连 GitHub Releases（Lilffy/helix-space）检测最新正式版。',
     '新增安卓原生 UpdateBridge 与安装包权限适配，支持在应用内实时显示下载进度并自动唤起系统安装器覆盖升级，无需数据线手动传包。'
@@ -13688,7 +14013,7 @@ window.__DW = DW;
     b.innerHTML = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></svg>';
     b.onclick = () => DW.cycle();
     DW.modeBtn = b; DW.syncModeBtn();
-    tb.appendChild(b);
+    ($('toolbar-track') || tb).appendChild(b);
   }
 })();
 
@@ -18726,6 +19051,7 @@ const TreePanel = {
           r.dataset.docId = d.id;
           r.dataset.docTitle = d.title || '';
           r.dataset.docFolder = d.folderId || 'none';
+          r.dataset.docKind = ct;
           if (this.batchMode) {
             const on = this.batchSel.has(dKey);
             if (on) r.classList.add('batsel');
@@ -18850,6 +19176,9 @@ document.addEventListener('pointerdown', e => {
     const el = document.elementFromPoint(x, y);
     if (st && st.ghost) st.ghost.style.display = '';
     if (!el || !el.closest) return null;
+    if (st && (st.docKind === 'pic' || st.docKind === 'svg') && state.doc && !el.closest('#tree-panel') && el.closest('#stage-wrap')) {
+      return { __stageInsert: true, x, y };
+    }
     const uncat = el.closest('.tree-uncat-drop');
     if (uncat) return uncat;
     const direct = el.closest('.tree-row[data-drop-fid]');
@@ -18864,8 +19193,20 @@ document.addEventListener('pointerdown', e => {
   const updateHot = (x, y) => {
     if (!st || !st.armed) return;
     const target = hitTarget(x, y);
+    const isIns = !!(target && target.__stageInsert);
+    if (st.ghost) {
+      st.ghost.classList.toggle('insert-hot', isIns);
+      st.ghost.textContent = isIns
+        ? ((UI_LANG === 'zh' ? '松手插入：' : 'Insert: ') + st.title)
+        : st.baseLabel;
+    }
+    if (isIns) {
+      if (st.hotRow && !st.hotRow.__stageInsert) st.hotRow.classList.remove('drop-hot');
+      st.hotRow = target;
+      return;
+    }
     if (target !== st.hotRow) {
-      if (st.hotRow) st.hotRow.classList.remove('drop-hot');
+      if (st.hotRow && !st.hotRow.__stageInsert) st.hotRow.classList.remove('drop-hot');
       st.hotRow = target;
       if (st.hotRow) st.hotRow.classList.add('drop-hot');
     }
@@ -18896,7 +19237,8 @@ document.addEventListener('pointerdown', e => {
       : [st.docId];
     const g = document.createElement('div');
     g.className = 'tree-drag-ghost';
-    g.textContent = moveIds.length > 1 ? (st.title + ' (+' + (moveIds.length - 1) + ')') : st.title;
+    st.baseLabel = moveIds.length > 1 ? (st.title + ' (+' + (moveIds.length - 1) + ')') : st.title;
+    g.textContent = st.baseLabel;
     g.style.left = (st.cx + 14) + 'px';
     g.style.top = (st.cy - 18) + 'px';
     document.body.appendChild(g);
@@ -18920,6 +19262,8 @@ document.addEventListener('pointerdown', e => {
       mode, id, row, docId, dKey: 'd:' + docId,
       title: row.dataset.docTitle || '',
       srcFid: row.dataset.docFolder || 'none',
+      docKind: row.dataset.docKind || '',
+      baseLabel: row.dataset.docTitle || '',
       sx: x, sy: y, cx: x, cy: y,
       timer: null, armed: false, moved: false, ghost: null, hotRow: null, scrollRaf: 0, uncatDrop: null
     };
@@ -18965,6 +19309,25 @@ document.addEventListener('pointerdown', e => {
       return;
     }
     if (!target) return;
+    if (target.__stageInsert && state.doc) {
+      const imgDoc = state.docs.find(x => x.id === cur.docId);
+      if (!imgDoc) return;
+      if (state.doc.kind === 'md') {
+        const rel = computeRelImagePath(state.doc.folderId || null, imgDoc);
+        await insertMdImagePath(rel, imgDoc.title);
+        toast(UI_LANG === 'zh' ? ('已插入图片 ' + rel) : ('Inserted ' + rel));
+      } else if (state.engine) {
+        const pgs = await Store.listPages(imgDoc.id);
+        const src = pgs && pgs[0] && pgs[0].imgSrc;
+        if (src) {
+          const im = new Image();
+          await new Promise(res => { im.onload = res; im.onerror = res; im.src = src; });
+          if (im.naturalWidth) state.engine.insertImageBlock(src, im.naturalWidth, im.naturalHeight);
+          toast(UI_LANG === 'zh' ? ('已插入图片：' + imgDoc.title) : ('Inserted: ' + imgDoc.title));
+        }
+      }
+      return;
+    }
     const dropFid = target.dataset.dropFid;
     if (!dropFid || dropFid === 'all') return;
     const tfid = dropFid === 'none' ? null : dropFid;

@@ -3854,6 +3854,31 @@ html [data-plug="telepic"] .tp-state { color: #a1a1aa; }
   -webkit-overflow-scrolling: touch;
   border-radius: 0 0 19px 19px;
 }
+.tree-drag-ghost.insert-hot {
+  background: var(--hx-blue); color: #ffffff; border-color: var(--hx-blue);
+}
+.md-rel-img {
+  display: block; max-width: 100%; height: auto; margin: 10px auto;
+  border-radius: 8px; border: 1px solid rgba(15, 23, 42, .08);
+  background: #f8fafc;
+}
+.md-rel-img.broken {
+  min-height: 44px; padding: 10px 14px; font-size: 12px; color: #94a3b8;
+  border-style: dashed;
+}
+.md-live-ed {
+  display: block; width: 100%; min-height: 420px; box-sizing: border-box;
+  padding: 28px 34px 60px; margin: 0; border: none !important; outline: none !important;
+  background: transparent; color: #1c1917; resize: none;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "PingFang SC", sans-serif;
+  font-size: 15px; line-height: 1.72;
+  user-select: text !important; -webkit-user-select: text !important;
+  touch-action: pan-y; pointer-events: auto !important;
+}
+.md-live-wrap {
+  position: relative; width: 100%; min-height: 100%;
+  pointer-events: auto !important;
+}
 #toolbar-track::-webkit-scrollbar { display: none; }
 #toolbar-track > * { flex: 0 0 auto; }
 #doc-win.pane-float > #toolbar,
