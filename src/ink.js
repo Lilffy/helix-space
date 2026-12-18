@@ -604,7 +604,11 @@ class InkEngine {
   renderPage(i,coverage=null) {
     const svg = this.svgEls[i]; if (!svg) return;
     /* 笔迹窗口化（v1.8.17）：可视带外的页不渲染 SVG 笔迹（数据在 strokes 里，
-       入窗时补渲），避免整本笔迹在高缩放下全量栅格化、部分机型内存爆掉闪退 */
+       入窗时补渲），避免整本笔迹在高缩放下全量栅格化、部分机型内存爆掉闪退；
+       v1.8.247：若外部改动页高（如 MD 图片异步加载）导致窗口陈旧，先刷新窗口再判挂起 */
+    if (this._winActive && (i < this._winLo || i > this._winHi) && !this._inWinUpdate) {
+      this._updatePageWindow();
+    }
     if (this._winActive && (i < this._winLo || i > this._winHi)) {
       this._pageDirty.add(i);
       if (!this._suspended.has(i)) { svg.innerHTML = ''; this._suspended.add(i); }
@@ -728,15 +732,18 @@ class InkEngine {
     if (lo !== this._winLo || hi !== this._winHi) {
       const prevLo = this._winLo, prevHi = this._winHi;
       this._winLo = lo; this._winHi = hi;
-      for (let i = prevLo; i <= prevHi; i++) {
-        if (i < lo || i > hi) {
-          const svg = this.svgEls[i]; if (svg) {svg.innerHTML = '';svg.remove();}
-          this._suspended.add(i);
+      this._inWinUpdate = true;
+      try {
+        for (let i = prevLo; i <= prevHi; i++) {
+          if (i < lo || i > hi) {
+            const svg = this.svgEls[i]; if (svg) {svg.innerHTML = '';svg.remove();}
+            this._suspended.add(i);
+          }
         }
-      }
-      for (let i = lo; i <= hi; i++) {
-        if (this._suspended.has(i) || this._pageDirty.has(i)) this.renderPage(i);
-      }
+        for (let i = lo; i <= hi; i++) {
+          if (this._suspended.has(i) || this._pageDirty.has(i)) this.renderPage(i);
+        }
+      } finally { this._inWinUpdate = false; }
     }
     this._syncInkPlane(r);
     this._noteZoomState();

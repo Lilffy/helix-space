@@ -1,7 +1,7 @@
 'use strict';
 /* UI 装配：文件库 + 文档视图 + 弹窗。引擎在 ink.js，存储在 store.js。 */
 const $ = id => document.getElementById(id);
-const APP_VER = '1.8.246';
+const APP_VER = '1.8.247';
 /* 错误日志：同步错误与未处理 Promise 拒绝都记下来，供诊断弹窗回传（v0.7.2 诊断版） */
 function pushErr(kind, msg, stack) {
   try {
@@ -691,7 +691,7 @@ function sampleGridDiag(grid, key) {
       const ri = cards[i].getBoundingClientRect();
       if (Math.abs(ri.left - r0.left) < 4 && ri.top > r0.top + 4) { second = 'nextRowTop=' + Math.round(ri.top) + ' prevBottom=' + Math.round(r0.bottom); overlap = ri.top < r0.bottom - 4; break; }
     }
-    const data = { homeV: 'v18246-7fix', t: Date.now(), cols: getComputedStyle(grid).gridTemplateColumns, rows: getComputedStyle(grid).gridAutoRows, card0: Math.round(r0.width) + 'x' + Math.round(r0.height), second, overlap };
+    const data = { homeV: 'v18247-mdinkplane', t: Date.now(), cols: getComputedStyle(grid).gridTemplateColumns, rows: getComputedStyle(grid).gridAutoRows, card0: Math.round(r0.width) + 'x' + Math.round(r0.height), second, overlap };
     localStorage.setItem(key, JSON.stringify(data));
     if (overlap) pushErr('selfcheck', 'Grid cards overlap (' + key + ')', 'card0=' + data.card0 + ' cols=' + data.cols + ' rows=' + data.rows + ' ' + second);
   } catch (e) {}
@@ -794,7 +794,7 @@ function renderDocs() {
       }
       const sub = sel => { const el = c0.querySelector(sel); if (!el) return '-'; const r = el.getBoundingClientRect(); return Math.round(r.width) + 'x' + Math.round(r.height); };
       const im = c0.querySelector('.dc-preview img');
-      const data = { homeV: 'v18246-7fix', q: libQ ? 1 : 0, t: Date.now(), cols: getComputedStyle(grid).gridTemplateColumns, rows: getComputedStyle(grid).gridAutoRows, card0: Math.round(r0.width) + 'x' + Math.round(r0.height),
+      const data = { homeV: 'v18247-mdinkplane', q: libQ ? 1 : 0, t: Date.now(), cols: getComputedStyle(grid).gridTemplateColumns, rows: getComputedStyle(grid).gridAutoRows, card0: Math.round(r0.width) + 'x' + Math.round(r0.height),
         aspect: c0cs.aspectRatio, container: c0cs.containerType, main: sub('.dc-main'), prev: sub('.dc-preview'),
         img: im ? ('nw=' + im.naturalWidth + 'x' + im.naturalHeight) : 'noimg', second, overlap };
       localStorage.setItem('notes.libdiag', JSON.stringify(data));
@@ -7004,6 +7004,9 @@ function syncMdPageHeightByEl(container) {
   en.pageTops = en.pageSizes.map(s => { const t = acc; acc += s.h + 3; return t; });
   en.contentH = en.pageSizes.length ? en.pageTops[en.pageSizes.length - 1] + en.pageSizes[en.pageSizes.length - 1].h : 0;
   en.stage.style.height = en.contentH + 'px';
+  en._updatePageWindow();
+  en._syncInkPlane(en.wrap.getBoundingClientRect());
+  if (window.__syncNativeInk) window.__syncNativeInk();
 }
 function resolveMdImages(container, doc) {
   if (!container) return;
@@ -7146,6 +7149,9 @@ async function mdWritePageSource(doc, pageIdx, newText, pushHist, prevText) {
       en.pageTops = en.pageSizes.map(s => { const t = acc; acc += s.h + 3; return t; });
       en.contentH = en.pageSizes.length ? en.pageTops[en.pageSizes.length - 1] + en.pageSizes[en.pageSizes.length - 1].h : 0;
       en.stage.style.height = en.contentH + 'px';
+      en._updatePageWindow();
+      en._syncInkPlane(en.wrap.getBoundingClientRect());
+      if (window.__syncNativeInk) window.__syncNativeInk();
     }
   }
 }
@@ -7810,6 +7816,9 @@ const MdInlineEdit = {
         en.pageTops = en.pageSizes.map(s => { const t = acc; acc += s.h + 3; return t; });
         en.contentH = en.pageSizes.length ? en.pageTops[en.pageSizes.length - 1] + en.pageSizes[en.pageSizes.length - 1].h : 0;
         en.stage.style.height = en.contentH + 'px';
+        en._updatePageWindow();
+        en._syncInkPlane(en.wrap.getBoundingClientRect());
+        if (window.__syncNativeInk) window.__syncNativeInk();
       }
       setTimeout(() => { if (state.engine === en) { en._updatePageWindow(); en.applyTransform(); } }, 180);
     }
@@ -7828,10 +7837,12 @@ function fillMdTextPages() {
       resolveMdImages(layer, state.doc);
     }
     // 高度自愈：旧追加页没实测高、或字体加载后高度漂移 → 修正并重排一次
+    // v1.8.247：含图片页在图未加载前 measureMdPage 偏矮，绝不把已实测的 mdPh 往回压矮
     if (!state._mdRefit) {
       const ps = state.engine.pageSizes[i];
       const realH = measureMdPage(p.mdText, ps.w);
-      if (!p.mdPh || Math.abs(realH - p.mdPh) > 4) {
+      const hasImg = /!\[[^\]]*\]\(|<img\b/i.test(p.mdText || '');
+      if (!p.mdPh || (!hasImg && Math.abs(realH - p.mdPh) > 4) || realH > p.mdPh + 4) {
         p.mdPw = ps.w; p.mdPh = realH;
         Store.putPage(p);
         needRefit = true;
@@ -13091,6 +13102,11 @@ function setNativeInk(on) {
 })();
 
 const CHANGELOG = [
+  { v: '1.8.247', d: '2026-12-18', t: '修复含图片 MD 页擦一笔整页笔迹消失、图片旁写字消失及撤销不回显', items: [
+    '修复含图片 MD 页异步加载图片撑高页面后，笔迹层 clipPath / viewBox 与可视页窗口（_winLo/_winHi）未同步更新的根因：syncMdPageHeightByEl 与 MD 文本编辑改高后立即同步 _updatePageWindow + _syncInkPlane。',
+    '修复重开含图片 MD 页时 fillMdTextPages 在图未加载前误将已测页高压矮的问题。',
+    'renderPage 判定页越界挂起前先刷新窗口，杜绝擦除或撤销当前页时误清空整页 SVG。'
+  ] },
   { v: '1.8.246', d: '2026-12-18', t: '7 项核心修复与挡板/重命名/移动抽屉升级', items: [
     '修复 MD 文档撤销/重做错乱：为笔迹历史补全时间戳，严格按操作先后顺序撤销笔迹或文本，不再误丢笔迹。',
     '修复文件树文件夹后新建/导入文件落入 Uncategorized 的问题：显式传递目标文件夹并修复图片/音频/代码导入归类。',
@@ -14470,7 +14486,7 @@ function composeShareDiag() {
   const p = e && e.pages[e.curPage];
   section('Current', () => 'docs=' + state.docs.length + ' folders=' + state.folders.length + ' kind=' + (state.doc?.kind || 'none') +
     (p ? ' page=' + (e.curPage + 1) + '/' + e.pages.length + ' scale=' + e.scale.toFixed(3) + ' strokes=' + p.strokes.length +
-    ' layers=' + (p.layers || []).length + ' mountedInkPages=' + (e.pages.length - e._suspended.size) : ' no active ink page'));
+    ' layers=' + (p.layers || []).length + ' mountedInkPages=' + (e.pages.length - e._suspended.size) + ' win=' + e._winLo + '-' + e._winHi : ' no active ink page'));
   section('Pen at share', () => (penModeIsCap() ? 'capacitive' : 'stylus') + (e ? ' tool=' + e.tool + ' width=' + e.size +
     ' mode=' + (e.tool === 'highlighter' ? e.hlMode : e.penMode) + ' gamma=' + e.penGamma + ' stab=' + e.penStab : ''));
   section('Render', () => 'split=' + !!SP.open + '/' + !!SP2.open + (pdfCtx && state.doc?.id === pdfCtx.docId ?
