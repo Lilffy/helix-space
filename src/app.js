@@ -1,7 +1,7 @@
 'use strict';
 /* UI 装配：文件库 + 文档视图 + 弹窗。引擎在 ink.js，存储在 store.js。 */
 const $ = id => document.getElementById(id);
-const APP_VER = '1.8.242';
+const APP_VER = '1.8.243';
 /* 错误日志：同步错误与未处理 Promise 拒绝都记下来，供诊断弹窗回传（v0.7.2 诊断版） */
 function pushErr(kind, msg, stack) {
   try {
@@ -689,7 +689,7 @@ function sampleGridDiag(grid, key) {
       const ri = cards[i].getBoundingClientRect();
       if (Math.abs(ri.left - r0.left) < 4 && ri.top > r0.top + 4) { second = 'nextRowTop=' + Math.round(ri.top) + ' prevBottom=' + Math.round(r0.bottom); overlap = ri.top < r0.bottom - 4; break; }
     }
-    const data = { homeV: 'v18242-baffle2', t: Date.now(), cols: getComputedStyle(grid).gridTemplateColumns, rows: getComputedStyle(grid).gridAutoRows, card0: Math.round(r0.width) + 'x' + Math.round(r0.height), second, overlap };
+    const data = { homeV: 'v18243-baffle3', t: Date.now(), cols: getComputedStyle(grid).gridTemplateColumns, rows: getComputedStyle(grid).gridAutoRows, card0: Math.round(r0.width) + 'x' + Math.round(r0.height), second, overlap };
     localStorage.setItem(key, JSON.stringify(data));
     if (overlap) pushErr('selfcheck', 'Grid cards overlap (' + key + ')', 'card0=' + data.card0 + ' cols=' + data.cols + ' rows=' + data.rows + ' ' + second);
   } catch (e) {}
@@ -792,7 +792,7 @@ function renderDocs() {
       }
       const sub = sel => { const el = c0.querySelector(sel); if (!el) return '-'; const r = el.getBoundingClientRect(); return Math.round(r.width) + 'x' + Math.round(r.height); };
       const im = c0.querySelector('.dc-preview img');
-      const data = { homeV: 'v18242-baffle2', q: libQ ? 1 : 0, t: Date.now(), cols: getComputedStyle(grid).gridTemplateColumns, rows: getComputedStyle(grid).gridAutoRows, card0: Math.round(r0.width) + 'x' + Math.round(r0.height),
+      const data = { homeV: 'v18243-baffle3', q: libQ ? 1 : 0, t: Date.now(), cols: getComputedStyle(grid).gridTemplateColumns, rows: getComputedStyle(grid).gridAutoRows, card0: Math.round(r0.width) + 'x' + Math.round(r0.height),
         aspect: c0cs.aspectRatio, container: c0cs.containerType, main: sub('.dc-main'), prev: sub('.dc-preview'),
         img: im ? ('nw=' + im.naturalWidth + 'x' + im.naturalHeight) : 'noimg', second, overlap };
       localStorage.setItem('notes.libdiag', JSON.stringify(data));
@@ -13023,6 +13023,9 @@ function setNativeInk(on) {
 })();
 
 const CHANGELOG = [
+  { v: '1.8.243', d: '2026-12-17', t: '修复窄卡片挡板上导出图标与三点按钮重合的问题', items: [
+    '文件卡片挡板内 4 个操作按钮改为 4 等分自适应网格（grid-template-columns: repeat(4, minmax(0, 1fr))），任意卡片宽度下 5 个图标均匀分布、绝不与右侧三点重合。'
+  ] },
   { v: '1.8.242', d: '2026-12-17', t: '统一文件夹与文件卡片挡板 + 三点原地切换动画 + 挡板行内重命名 + 精修导出图标', items: [
     '统一文件夹卡与文件卡底部白色挡板的边距、高度、圆角与阴影，左右留白完全对称。',
     '三点按钮（⋮）展开前后共用同一位置与尺寸零位移，展开时 4 钮从三点方向错落滑出，点三点或挡板外任意处自动收起。',
